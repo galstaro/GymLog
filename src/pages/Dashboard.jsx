@@ -180,14 +180,17 @@ export default function Dashboard() {
 
   async function load() {
     const today = new Date()
-    const monthStart = new Date(today); monthStart.setDate(1)
+    const weekStartDate = new Date(today)
+    const dayOfWeek = today.getDay()
+    weekStartDate.setDate(today.getDate() + (dayOfWeek === 0 ? -6 : 1 - dayOfWeek))
+    weekStartDate.setHours(0, 0, 0, 0)
     const weekStart = getMondayStr()
 
     const [wRes, sRes] = await Promise.all([
       supabase.from('workouts').select('*')
         .eq('user_id', user.id).order('date', { ascending: false }).limit(20),
       supabase.from('sets').select('weight_kg, reps, workout_id')
-        .eq('user_id', user.id).gte('created_at', monthStart.toISOString()),
+        .eq('user_id', user.id).gte('created_at', weekStartDate.toISOString()),
     ])
 
     const settingsRes = await supabase.from('user_settings')
@@ -204,8 +207,8 @@ export default function Dashboard() {
     // This week's workouts
     const workoutsThisWeek = workouts.filter(w => w.date >= weekStart).length
 
-    // Monthly volume
-    const monthVolume = Math.round(sets.reduce((sum, s) => sum + s.weight_kg * s.reps, 0))
+    // Weekly volume
+    const weekVolume = Math.round(sets.reduce((sum, s) => sum + s.weight_kg * s.reps, 0))
 
     // 7-day dots (Mon–Sun)
     const monday = new Date(today)
@@ -252,7 +255,7 @@ export default function Dashboard() {
     const streakStatus = computeStreakStatus(settings, workoutsThisWeek)
     const longestStreak = settings.longest_streak || 0
 
-    setData({ goal: goal ?? 3, workoutsThisWeek, weekDays, monthVolume, recentWorkouts: enriched, streakStatus, longestStreak, settings })
+    setData({ goal: goal ?? 3, workoutsThisWeek, weekDays, weekVolume, recentWorkouts: enriched, streakStatus, longestStreak, settings })
 
     // Streak break detection
     if (isStreakBroken(settings)) setStreakBroken(true)
@@ -366,7 +369,7 @@ export default function Dashboard() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, margin: '0 16px 20px' }}>
         {[
           { value: data.workoutsThisWeek, label: 'This week', icon: '⚡' },
-          { value: data.monthVolume.toLocaleString(), label: 'kg this month', icon: '🔥' },
+          { value: data.weekVolume.toLocaleString(), label: 'kg this week', icon: '🔥' },
         ].map(stat => (
           <div key={stat.label} style={{
             background: 'var(--surface)',
