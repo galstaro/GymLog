@@ -1,0 +1,11 @@
+{
+  "appId": "com.gymlog.app",
+  "appName": "GymLog",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "always"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
