@@ -6,12 +6,9 @@ import BottomNav from '../components/BottomNav.jsx'
 import StreakCard from '../components/StreakCard.jsx'
 import Onboarding from '../components/Onboarding.jsx'
 import { computeStreakStatus, isStreakBroken, maybeNotifyStreak } from '../lib/streaks.js'
+import { getLocalDateStr } from '../lib/workoutHelpers.js'
 
 const ONBOARDED_KEY = 'gymlog-onboarded'
-
-function getLocalDateStr(d = new Date()) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 
 function getMondayStr() {
   const today = new Date()

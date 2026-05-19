@@ -2,75 +2,17 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth.jsx'
+import { fmtTime, adjustValue, getLocalDateStr } from '../lib/workoutHelpers.js'
 import ExercisePicker from '../components/ExercisePicker.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import SmartSwap from '../components/SmartSwap.jsx'
 import WorkoutShareModal from '../components/WorkoutShareModal.jsx'
+import ExerciseBlock from '../components/workout/ExerciseBlock.jsx'
 
 const REST_TOTAL = 90
+const ACTIVE_KEY = 'gymlog_active_workout'
 let lid = 0
 const mkSet = (w = 0, r = 0) => ({ lid: ++lid, weight: w, reps: r, done: false, pr: false })
-
-function fmt(s) {
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
-}
-
-function adj(val, delta, step, min = 0) {
-  const n = parseFloat((parseFloat(val || 0) + delta).toFixed(2))
-  return Math.max(min, n)
-}
-
-function VolBadge({ current, prev }) {
-  if (!prev || !current) return null
-  const pct = ((current - prev) / prev * 100)
-  if (Math.abs(pct) < 0.5) return (
-    <span style={{ fontSize: 11, padding: '3px 9px', borderRadius: 20, background: '#1e1e1e', border: '1px solid #2a2a2a', color: '#555', fontWeight: 600 }}>Same</span>
-  )
-  const up = pct > 0
-  return (
-    <span style={{ fontSize: 11, padding: '3px 9px', borderRadius: 20, background: up ? 'rgba(34,197,94,.12)' : 'rgba(255,68,68,.08)', border: `1px solid ${up ? 'rgba(34,197,94,.3)' : 'rgba(255,68,68,.2)'}`, color: up ? '#22c55e' : '#ff6666', fontWeight: 600 }}>
-      {up ? '+' : ''}{pct.toFixed(1)}% volume
-    </span>
-  )
-}
-
-function StuckBanner({ name, weight }) {
-  return (
-    <div style={{ background: '#1f1800', border: '1px solid #ba7517', borderRadius: 14, padding: '12px 16px', marginBottom: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-        <span style={{ fontSize: 16 }}>⚡</span>
-        <span style={{ fontSize: 14, color: '#EF9F27', fontWeight: 700 }}>
-          {name} stuck at {weight} kg for 3 weeks
-        </span>
-      </div>
-      <div style={{ fontSize: 12, color: '#ba7517', paddingLeft: 24, fontWeight: 500 }}>
-        Try {(weight + 2.5).toFixed(1)} kg × 5 reps this session →
-      </div>
-    </div>
-  )
-}
-
-// +/- stepper control
-function Stepper({ value, onDec, onInc, color = '#fff' }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-      <button onPointerDown={e => { e.stopPropagation(); onDec() }} style={{
-        width: 34, height: 34, borderRadius: 10,
-        background: 'var(--surface2)', border: '1px solid var(--border-d)',
-        fontSize: 18, color: 'var(--muted)', fontWeight: 700,
-        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-      }}>−</button>
-      <span style={{ fontSize: 16, fontWeight: 800, color, minWidth: 36, textAlign: 'center' }}>{value}</span>
-      <button onPointerDown={e => { e.stopPropagation(); onInc() }} style={{
-        width: 34, height: 34, borderRadius: 10,
-        background: 'linear-gradient(135deg, #22c55e, #4ade80)', border: 'none',
-        fontSize: 18, color: '#000', fontWeight: 900,
-        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-        boxShadow: '0 0 10px rgba(34,197,94,.3)',
-      }}>+</button>
-    </div>
-  )
-}
 
 export default function WorkoutLogger() {
   const { user } = useAuth()
@@ -81,7 +23,7 @@ export default function WorkoutLogger() {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [discardConfirm, setDiscardConfirm] = useState(false)
-  const [swapBlock, setSwapBlock] = useState(null) // null | block index
+  const [swapBlock, setSwapBlock] = useState(null)
   const [shareData, setShareData] = useState(null)
   const workoutIdRef = useRef(null)
   const creatingRef = useRef(null)
@@ -90,7 +32,7 @@ export default function WorkoutLogger() {
   // Restore saved workout on mount, or start fresh
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('gymlog_active_workout')
+      const saved = localStorage.getItem(ACTIVE_KEY)
       if (saved) {
         const { blocks: b, workoutId, startTime } = JSON.parse(saved)
         if (b?.length > 0) {
@@ -106,7 +48,7 @@ export default function WorkoutLogger() {
     startRef.current = Date.now()
   }, [])
 
-  // Timer
+  // Workout-duration timer
   useEffect(() => {
     const id = setInterval(() => {
       if (startRef.current !== null) setElapsed(Math.floor((Date.now() - startRef.current) / 1000))
@@ -114,20 +56,21 @@ export default function WorkoutLogger() {
     return () => clearInterval(id)
   }, [])
 
-  // Persist workout state to localStorage on every blocks change
+  // Persist workout state on every blocks change
   useEffect(() => {
     if (!startRef.current) return
     if (blocks.length === 0) {
-      localStorage.removeItem('gymlog_active_workout')
+      localStorage.removeItem(ACTIVE_KEY)
       return
     }
-    localStorage.setItem('gymlog_active_workout', JSON.stringify({
+    localStorage.setItem(ACTIVE_KEY, JSON.stringify({
       blocks,
       workoutId: workoutIdRef.current,
       startTime: startRef.current,
     }))
   }, [blocks])
 
+  // Rest countdown
   useEffect(() => {
     if (!rest) return
     if (rest.remaining <= 0) {
@@ -138,11 +81,6 @@ export default function WorkoutLogger() {
     const id = setTimeout(() => setRest(r => r ? { ...r, remaining: r.remaining - 1 } : null), 1000)
     return () => clearTimeout(id)
   }, [rest])
-
-  function getLocalDateStr() {
-    const d = new Date()
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  }
 
   async function getOrCreateWorkout() {
     if (workoutIdRef.current) return workoutIdRef.current
@@ -162,6 +100,21 @@ export default function WorkoutLogger() {
     })()
     creatingRef.current = p
     return p
+  }
+
+  async function checkStuck(userId, exerciseId) {
+    const { data } = await supabase.from('sets').select('weight_kg, workout_id')
+      .eq('user_id', userId).eq('exercise_id', exerciseId)
+      .order('created_at', { ascending: false }).limit(60)
+    if (!data?.length) return null
+    const byWorkout = {}
+    for (const s of data) {
+      if (!byWorkout[s.workout_id]) byWorkout[s.workout_id] = []
+      byWorkout[s.workout_id].push(s.weight_kg)
+    }
+    const sessions = Object.values(byWorkout).map(arr => Math.max(...arr))
+    if (sessions.length >= 3 && sessions[0] === sessions[1] && sessions[1] === sessions[2]) return { weight: sessions[0] }
+    return null
   }
 
   async function addExercise(exercise) {
@@ -198,21 +151,6 @@ export default function WorkoutLogger() {
     ))
   }
 
-  async function checkStuck(userId, exerciseId) {
-    const { data } = await supabase.from('sets').select('weight_kg, workout_id')
-      .eq('user_id', userId).eq('exercise_id', exerciseId)
-      .order('created_at', { ascending: false }).limit(60)
-    if (!data?.length) return null
-    const byWorkout = {}
-    for (const s of data) {
-      if (!byWorkout[s.workout_id]) byWorkout[s.workout_id] = []
-      byWorkout[s.workout_id].push(s.weight_kg)
-    }
-    const sessions = Object.values(byWorkout).map(arr => Math.max(...arr))
-    if (sessions.length >= 3 && sessions[0] === sessions[1] && sessions[1] === sessions[2]) return { weight: sessions[0] }
-    return null
-  }
-
   async function logSet(bi, si) {
     const block = blocks[bi]
     const set = block.sets[si]
@@ -246,7 +184,7 @@ export default function WorkoutLogger() {
     setBlocks(prev => prev.map((b, i) => i !== bi ? b : {
       ...b, sets: b.sets.map((s, j) => {
         if (j !== si || s.done) return s
-        if (field === 'weight') return { ...s, weight: adj(s.weight, delta, 1) }
+        if (field === 'weight') return { ...s, weight: adjustValue(s.weight, delta) }
         return { ...s, reps: Math.max(0, Math.round(s.reps + delta)) }
       })
     }))
@@ -294,7 +232,6 @@ export default function WorkoutLogger() {
         }
       })
 
-      // Detect session PRs (blocks where any done set exceeded prMax at add-time)
       const newPRs = blocks.flatMap(b => {
         const doneSets = b.sets.filter(s => s.pr)
         if (!doneSets.length) return []
@@ -308,7 +245,6 @@ export default function WorkoutLogger() {
         )
       }
 
-      // Fetch streak & workout number for share card
       const { data: settings } = await supabase.from('user_settings')
         .select('current_streak, total_workouts').eq('user_id', user.id).maybeSingle()
 
@@ -316,7 +252,7 @@ export default function WorkoutLogger() {
       const totalSets = exerciseSummary.reduce((s, e) => s + e.doneSets, 0)
       const musclesWorked = [...new Set(exerciseSummary.map(e => e.muscleGroup).filter(Boolean))]
 
-      localStorage.removeItem('gymlog_active_workout')
+      localStorage.removeItem(ACTIVE_KEY)
       setShareData({
         totalVolume,
         duration,
@@ -340,7 +276,7 @@ export default function WorkoutLogger() {
   }
 
   async function discard() {
-    localStorage.removeItem('gymlog_active_workout')
+    localStorage.removeItem(ACTIVE_KEY)
     if (workoutIdRef.current) {
       await supabase.from('sets').delete().eq('workout_id', workoutIdRef.current)
       await supabase.from('workouts').delete().eq('id', workoutIdRef.current)
@@ -372,7 +308,7 @@ export default function WorkoutLogger() {
           <div style={{ fontSize: 11, fontWeight: 700, color: '#22c55e', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 4 }}>● LIVE</div>
           <div style={{ fontSize: 26, fontWeight: 900, color: '#fff', letterSpacing: -0.8, lineHeight: 1 }}>Workout</div>
           <div style={{ fontSize: 20, color: '#4ade80', marginTop: 4, fontVariantNumeric: 'tabular-nums', fontWeight: 800, letterSpacing: -0.5, textShadow: '0 0 16px rgba(74,222,128,.5)' }}>
-            {fmt(elapsed)}
+            {fmtTime(elapsed)}
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -396,120 +332,18 @@ export default function WorkoutLogger() {
 
       {/* Exercise blocks */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '0 16px' }}>
-        {blocks.map((block, bi) => {
-          const doneSets = block.sets.filter(s => s.done)
-          const currentVol = doneSets.reduce((sum, s) => sum + (s.weight || 0) * s.reps, 0)
-          const lastTimeStr = block.lastSets.length
-            ? block.lastSets.map(s => `${s.weight_kg}×${s.reps}`).join(', ')
-            : null
-
-          return (
-            <div key={block.exercise.id}>
-              {block.stuck && bi > 0 && <StuckBanner name={block.exercise.name} weight={block.stuck.weight} />}
-
-              <div style={{ background: 'var(--surface)', borderRadius: 20, border: '1px solid var(--border)', overflow: 'hidden' }}>
-                {/* Block header */}
-                <div style={{ padding: '14px 16px 10px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <div style={{ fontSize: 19, fontWeight: 800, color: '#fff', letterSpacing: -0.3 }}>{block.exercise.name}</div>
-                      <button
-                        onClick={() => setSwapBlock(bi)}
-                        style={{
-                          fontSize: 11, fontWeight: 700, color: '#4ade80',
-                          background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.25)',
-                          borderRadius: 8, padding: '3px 8px', letterSpacing: '0.03em',
-                          lineHeight: 1.4,
-                        }}
-                      >
-                        ⇄ Swap
-                      </button>
-                    </div>
-                    {lastTimeStr && (
-                      <div style={{ fontSize: 11, color: 'var(--hint)', marginTop: 3, fontWeight: 500 }}>Last: {lastTimeStr}</div>
-                    )}
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                    <VolBadge current={currentVol || null} prev={block.prevVolume || null} />
-                    <button onClick={() => removeBlock(bi)} style={{ color: '#333', fontSize: 22, lineHeight: 1, width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
-                  </div>
-                </div>
-
-                {/* Column headers */}
-                <div style={{ display: 'grid', gridTemplateColumns: '26px 1fr 1fr 46px', padding: '0 12px 4px', borderTop: '1px solid var(--border-s)' }}>
-                  {['SET', 'KG', 'REPS', ''].map((h, i) => (
-                    <span key={i} style={{ fontSize: 10, color: 'var(--disabled)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 700, paddingTop: 8, paddingBottom: 2 }}>{h}</span>
-                  ))}
-                </div>
-
-                {/* Set rows */}
-                {block.sets.map((set, si) => (
-                  <div key={set.lid} style={{
-                    display: 'grid', gridTemplateColumns: '26px 1fr 1fr 46px',
-                    alignItems: 'center', padding: '8px 12px',
-                    borderTop: '1px solid var(--border-s)',
-                    minHeight: 62,
-                    background: set.done ? 'rgba(34,197,94,.06)' : 'transparent',
-                  }}>
-                    <span style={{ fontSize: 13, color: 'var(--hint)', fontWeight: 700 }}>{si + 1}</span>
-
-                    {set.done ? (
-                      <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--text2)' }}>{set.weight}</span>
-                    ) : (
-                      <Stepper value={set.weight || 0} onDec={() => adjustSet(bi, si, 'weight', -1)} onInc={() => adjustSet(bi, si, 'weight', 1)} color="var(--text2)" />
-                    )}
-
-                    {set.done ? (
-                      <span style={{ fontSize: 18, fontWeight: 800, color: '#4ade80', textShadow: '0 0 10px rgba(74,222,128,.4)' }}>{set.reps}</span>
-                    ) : (
-                      <Stepper value={set.reps || 0} onDec={() => adjustSet(bi, si, 'reps', -1)} onInc={() => adjustSet(bi, si, 'reps', 1)} color="#22c55e" />
-                    )}
-
-                    {set.done ? (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, justifySelf: 'end' }}>
-                        {set.pr && (
-                          <span style={{ fontSize: 14, lineHeight: 1 }} title="Personal Record">🏆</span>
-                        )}
-                        <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#22c55e,#4ade80)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: `0 0 ${set.pr ? '18px' : '12px'} rgba(34,197,94,${set.pr ? '.7' : '.4'})` }}>
-                          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                            <path d="M2.5 8l4 4 7-7" stroke="#000" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                        </div>
-                      </div>
-                    ) : (
-                      <button onClick={() => logSet(bi, si)} style={{
-                        width: 36, height: 36, borderRadius: 10,
-                        border: '1.5px solid rgba(34,197,94,.25)',
-                        background: 'rgba(34,197,94,.08)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', justifySelf: 'end',
-                      }}>
-                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                          <path d="M2.5 8l4 4 7-7" stroke="#22c55e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      </button>
-                    )}
-                  </div>
-                ))}
-
-                {/* Add set */}
-                <button onClick={() => addSet(bi)} style={{
-                  width: '100%', padding: '12px 16px', borderTop: '1px solid var(--border-s)',
-                  fontSize: 13, color: 'var(--hint)', textAlign: 'center',
-                  background: 'transparent', fontWeight: 600, minHeight: 46,
-                  letterSpacing: '0.02em',
-                }}>
-                  + Add set
-                </button>
-              </div>
-
-              {block.stuck && bi === 0 && (
-                <div style={{ marginTop: 12 }}>
-                  <StuckBanner name={block.exercise.name} weight={block.stuck.weight} />
-                </div>
-              )}
-            </div>
-          )
-        })}
+        {blocks.map((block, bi) => (
+          <ExerciseBlock
+            key={block.exercise.id}
+            block={block}
+            blockIndex={bi}
+            onSwap={() => setSwapBlock(bi)}
+            onRemove={() => removeBlock(bi)}
+            onAddSet={() => addSet(bi)}
+            onLogSet={(si) => logSet(bi, si)}
+            onAdjustSet={(si, field, delta) => adjustSet(bi, si, field, delta)}
+          />
+        ))}
       </div>
 
       {/* Add exercise button */}
