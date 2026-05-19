@@ -30,10 +30,8 @@ export default function SettingsPage() {
   async function deleteAccount() {
     setDeleting(true)
     try {
-      // Delete all user data in order (sets first due to FK)
-      await supabase.from('sets').delete().eq('user_id', user.id)
-      await supabase.from('workouts').delete().eq('user_id', user.id)
-      await supabase.from('exercises').delete().eq('user_id', user.id)
+      // RPC removes auth.users row; all data cascades via FK.
+      await supabase.rpc('delete_account')
     } finally {
       await signOut()
     }
@@ -101,6 +99,33 @@ export default function SettingsPage() {
           </svg>
           Delete Account
         </button>
+      </div>
+
+      {/* Legal section */}
+      <div style={{ margin: '0 16px 6px', fontSize: 11, fontWeight: 700, color: '#555', letterSpacing: '0.1em', textTransform: 'uppercase' }}>Legal</div>
+      <div style={{ margin: '8px 16px 20px', background: '#131313', borderRadius: 18, border: '1px solid #1e1e1e', overflow: 'hidden' }}>
+        <a href="/privacy.html" target="_blank" rel="noopener" style={{
+          display: 'flex', alignItems: 'center', gap: 12,
+          padding: '16px', minHeight: 56, textDecoration: 'none',
+          fontSize: 15, fontWeight: 600, color: '#999',
+          borderBottom: '1px solid #1e1e1e',
+        }}>
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+            <path d="M10 2a4 4 0 014 4v3h1a1 1 0 011 1v8a1 1 0 01-1 1H5a1 1 0 01-1-1v-8a1 1 0 011-1h1V6a4 4 0 014-4zm0 2a2 2 0 00-2 2v3h4V6a2 2 0 00-2-2z" stroke="#666" strokeWidth="1.4" fill="none" strokeLinejoin="round" />
+          </svg>
+          Privacy Policy
+        </a>
+        <a href="/terms.html" target="_blank" rel="noopener" style={{
+          display: 'flex', alignItems: 'center', gap: 12,
+          padding: '16px', minHeight: 56, textDecoration: 'none',
+          fontSize: 15, fontWeight: 600, color: '#999',
+        }}>
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+            <path d="M5 3h7l3 3v11a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1z" stroke="#666" strokeWidth="1.4" fill="none" strokeLinejoin="round" />
+            <path d="M7 9h6M7 12h6M7 15h4" stroke="#666" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+          Terms of Service
+        </a>
       </div>
 
       {/* App info */}

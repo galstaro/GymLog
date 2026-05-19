@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { DEFAULT_EXERCISES } from '../lib/exercises'
+import { setUser as setSentryUser } from '../lib/sentry.js'
 
 const ensuredUsers = new Set()
 
@@ -11,12 +12,14 @@ export function useAuth() {
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null)
+      setSentryUser(session?.user ?? null)
       if (session?.user) ensureExercises(session.user.id)
       setLoading(false)
     })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
       setUser(session?.user ?? null)
+      setSentryUser(session?.user ?? null)
       if (session?.user) ensureExercises(session.user.id)
     })
 

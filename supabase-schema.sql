@@ -97,3 +97,21 @@ create index if not exists idx_sets_user_exercise on public.sets(user_id, exerci
 create index if not exists idx_sets_workout on public.sets(workout_id);
 create index if not exists idx_workouts_user_date on public.workouts(user_id, date desc);
 create index if not exists idx_exercises_user on public.exercises(user_id);
+
+-- Account deletion RPC (required by Apple App Store).
+-- Deletes the caller's auth.users row; all data cascades automatically.
+create or replace function public.delete_account()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Not authenticated';
+  end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+revoke all on function public.delete_account() from public;
+grant execute on function public.delete_account() to authenticated;

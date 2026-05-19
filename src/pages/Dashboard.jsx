@@ -4,7 +4,10 @@ import { supabase } from '../lib/supabase'
 import { useAuth, signOut } from '../hooks/useAuth.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import StreakCard from '../components/StreakCard.jsx'
+import Onboarding from '../components/Onboarding.jsx'
 import { computeStreakStatus, isStreakBroken, maybeNotifyStreak } from '../lib/streaks.js'
+
+const ONBOARDED_KEY = 'gymlog-onboarded'
 
 function getLocalDateStr(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -173,6 +176,7 @@ export default function Dashboard() {
   const [showProfile, setShowProfile] = useState(false)
   const [showGoalPicker, setShowGoalPicker] = useState(false)
   const [isFirstTimeGoal, setIsFirstTimeGoal] = useState(false)
+  const [showOnboarding, setShowOnboarding] = useState(false)
   const [streakBroken, setStreakBroken] = useState(false)
   const [resettingStreak, setResettingStreak] = useState(false)
 
@@ -265,8 +269,18 @@ export default function Dashboard() {
 
     if (goal === null) {
       setIsFirstTimeGoal(true)
-      setShowGoalPicker(true)
+      if (localStorage.getItem(ONBOARDED_KEY) === '1') {
+        setShowGoalPicker(true)
+      } else {
+        setShowOnboarding(true)
+      }
     }
+  }
+
+  function finishOnboarding() {
+    localStorage.setItem(ONBOARDED_KEY, '1')
+    setShowOnboarding(false)
+    setShowGoalPicker(true)
   }
 
   function handleGoalSave(newGoal) {
@@ -478,6 +492,9 @@ export default function Dashboard() {
           onClose={() => !isFirstTimeGoal && setShowGoalPicker(false)}
         />
       )}
+
+      {/* First-run onboarding */}
+      {showOnboarding && <Onboarding onDone={finishOnboarding} />}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { Component } from 'react'
+import { captureException } from '../lib/sentry.js'
 
 export default class ErrorBoundary extends Component {
   state = { error: null }
@@ -12,6 +13,7 @@ export default class ErrorBoundary extends Component {
     console.error('Message:', error.message)
     console.error('Stack:', error.stack)
     console.error('Component stack:', info?.componentStack)
+    captureException(error, { componentStack: info?.componentStack })
   }
 
   render() {

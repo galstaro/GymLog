@@ -231,6 +231,17 @@ export default function LoginPage() {
           {tab === 'login' ? 'Sign up' : 'Log in'}
         </button>
       </div>
+
+      {/* Legal links */}
+      <div style={{
+        marginTop: 14, fontSize: 11, color: '#444',
+        position: 'relative', zIndex: 1,
+        display: 'flex', gap: 14, justifyContent: 'center',
+      }}>
+        <a href="/privacy.html" target="_blank" rel="noopener" style={{ color: '#666', textDecoration: 'none' }}>Privacy</a>
+        <span style={{ color: '#2a2a2a' }}>·</span>
+        <a href="/terms.html" target="_blank" rel="noopener" style={{ color: '#666', textDecoration: 'none' }}>Terms</a>
+      </div>
     </div>
   )
 }
