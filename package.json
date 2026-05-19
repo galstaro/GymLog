@@ -17,6 +17,7 @@
     "@capacitor/cli": "^8.3.4",
     "@capacitor/core": "^8.3.4",
     "@capacitor/ios": "^8.3.4",
+    "@capacitor/local-notifications": "^8.2.0",
     "@sentry/react": "^10.53.1",
     "@supabase/supabase-js": "^2.104.1",
     "html-to-image": "^1.11.13",

@@ -3,11 +3,14 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth.jsx'
 import { fmtTime, adjustValue, getLocalDateStr } from '../lib/workoutHelpers.js'
+import { scheduleIn, cancel, requestPermission, hasPermission } from '../lib/notifications.js'
 import ExercisePicker from '../components/ExercisePicker.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import SmartSwap from '../components/SmartSwap.jsx'
 import WorkoutShareModal from '../components/WorkoutShareModal.jsx'
 import ExerciseBlock from '../components/workout/ExerciseBlock.jsx'
+
+const REST_NOTIF_ID = 1001
 
 const REST_TOTAL = 90
 const ACTIVE_KEY = 'gymlog_active_workout'
@@ -28,6 +31,7 @@ export default function WorkoutLogger() {
   const workoutIdRef = useRef(null)
   const creatingRef = useRef(null)
   const startRef = useRef(null)
+  const restNotifRef = useRef(null)
 
   // Restore saved workout on mount, or start fresh
   useEffect(() => {
@@ -75,6 +79,9 @@ export default function WorkoutLogger() {
     if (!rest) return
     if (rest.remaining <= 0) {
       if (navigator.vibrate) navigator.vibrate(200)
+      // Rest finished in-app — cancel any pending background notification.
+      cancel(restNotifRef.current)
+      restNotifRef.current = null
       setRest(null)
       return
     }
@@ -170,6 +177,28 @@ export default function WorkoutLogger() {
     }))
     setRest({ remaining: REST_TOTAL, total: REST_TOTAL })
     if (navigator.vibrate) navigator.vibrate(isPR ? [50, 30, 80] : 50)
+
+    // Background notification so the user knows rest is up even if they switch apps.
+    // Replaces any previous pending one (e.g. user logged two sets in quick succession).
+    if (hasPermission()) {
+      cancel(restNotifRef.current)
+      restNotifRef.current = await scheduleIn(REST_TOTAL, {
+        id: REST_NOTIF_ID,
+        title: 'Rest complete 💪',
+        body: `Time for set ${si + 2} — ${block.exercise.name}`,
+      })
+    } else {
+      // First log of the session: ask once. If they say no, we won't re-prompt.
+      requestPermission().then(granted => {
+        if (granted) {
+          scheduleIn(REST_TOTAL, {
+            id: REST_NOTIF_ID,
+            title: 'Rest complete 💪',
+            body: `Time for set ${si + 2} — ${block.exercise.name}`,
+          }).then(h => { restNotifRef.current = h })
+        }
+      })
+    }
   }
 
   function addSet(bi) {
@@ -214,6 +243,8 @@ export default function WorkoutLogger() {
 
   async function finish() {
     if (blocks.length === 0) { navigate('/'); return }
+    cancel(restNotifRef.current)
+    restNotifRef.current = null
     setFinishing(true)
     try {
       const duration = Math.floor((Date.now() - startRef.current) / 1000)
@@ -276,6 +307,8 @@ export default function WorkoutLogger() {
   }
 
   async function discard() {
+    cancel(restNotifRef.current)
+    restNotifRef.current = null
     localStorage.removeItem(ACTIVE_KEY)
     if (workoutIdRef.current) {
       await supabase.from('sets').delete().eq('workout_id', workoutIdRef.current)

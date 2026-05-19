@@ -50,8 +50,7 @@ export function isStreakBroken(settings) {
 }
 
 /** Check and fire Saturday 18:00 notification if conditions met */
-export function maybeNotifyStreak(remaining) {
-  if (!('Notification' in window) || Notification.permission !== 'granted') return
+export async function maybeNotifyStreak(remaining) {
   if (remaining === 0) return
 
   const today = new Date()
@@ -60,10 +59,14 @@ export function maybeNotifyStreak(remaining) {
   const thisWeekMon = getMondayStr()
   const key = 'gymlog_last_notif_week'
   if (localStorage.getItem(key) === thisWeekMon) return
+
+  const { hasPermission, notifyNow } = await import('./notifications.js')
+  if (!hasPermission()) return
   localStorage.setItem(key, thisWeekMon)
 
-  new Notification('GymLog — Streak at risk! 🔥', {
+  await notifyNow({
+    id: 2001,
+    title: 'GymLog — Streak at risk! 🔥',
     body: `You need ${remaining} more workout${remaining !== 1 ? 's' : ''} to keep your streak alive`,
-    icon: '/icon-192.png',
   })
 }
