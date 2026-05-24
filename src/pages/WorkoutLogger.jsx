@@ -6,7 +6,7 @@ import { fmtTime, adjustValue, getLocalDateStr } from '../lib/workoutHelpers.js'
 import { scheduleIn, cancel, requestPermission, hasPermission } from '../lib/notifications.js'
 import ExercisePicker from '../components/ExercisePicker.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import SmartSwap from '../components/SmartSwap.jsx'
+// import SmartSwap from '../components/SmartSwap.jsx'
 import WorkoutShareModal from '../components/WorkoutShareModal.jsx'
 import ExerciseBlock from '../components/workout/ExerciseBlock.jsx'
 
@@ -26,7 +26,7 @@ export default function WorkoutLogger() {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [discardConfirm, setDiscardConfirm] = useState(false)
-  const [swapBlock, setSwapBlock] = useState(null)
+  // const [swapBlock, setSwapBlock] = useState(null)
   const [shareData, setShareData] = useState(null)
   const workoutIdRef = useRef(null)
   const creatingRef = useRef(null)
@@ -223,23 +223,23 @@ export default function WorkoutLogger() {
     setBlocks(prev => prev.filter((_, i) => i !== bi))
   }
 
-  function swapExercise(bi, newName, suggestedWeight) {
-    setSwapBlock(null)
-    setBlocks(prev => prev.map((b, i) => {
-      if (i !== bi) return b
-      const newSets = b.sets.map(s =>
-        s.done ? s : { ...s, weight: suggestedWeight ?? s.weight }
-      )
-      return {
-        ...b,
-        exercise: { ...b.exercise, name: newName },
-        sets: newSets,
-        lastSets: [],
-        prevVolume: 0,
-        stuck: null,
-      }
-    }))
-  }
+  // function swapExercise(bi, newName, suggestedWeight) {
+  //   setSwapBlock(null)
+  //   setBlocks(prev => prev.map((b, i) => {
+  //     if (i !== bi) return b
+  //     const newSets = b.sets.map(s =>
+  //       s.done ? s : { ...s, weight: suggestedWeight ?? s.weight }
+  //     )
+  //     return {
+  //       ...b,
+  //       exercise: { ...b.exercise, name: newName },
+  //       sets: newSets,
+  //       lastSets: [],
+  //       prevVolume: 0,
+  //       stuck: null,
+  //     }
+  //   }))
+  // }
 
   async function finish() {
     if (blocks.length === 0) { navigate('/'); return }
@@ -370,7 +370,7 @@ export default function WorkoutLogger() {
             key={block.exercise.id}
             block={block}
             blockIndex={bi}
-            onSwap={() => setSwapBlock(bi)}
+            /* onSwap={() => setSwapBlock(bi)} */
             onRemove={() => removeBlock(bi)}
             onAddSet={() => addSet(bi)}
             onLogSet={(si) => logSet(bi, si)}
@@ -417,13 +417,13 @@ export default function WorkoutLogger() {
         <WorkoutShareModal shareData={shareData} onContinue={afterShare} />
       )}
 
-      {swapBlock !== null && (
+      {/* {swapBlock !== null && (
         <SmartSwap
           block={blocks[swapBlock]}
           onSwap={(name, weight) => swapExercise(swapBlock, name, weight)}
           onClose={() => setSwapBlock(null)}
         />
-      )}
+      )} */}
 
       <BottomNav />
     </div>

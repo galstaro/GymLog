@@ -5,7 +5,7 @@ import SetRow from './SetRow.jsx'
 export default function ExerciseBlock({
   block,
   blockIndex,
-  onSwap,
+  // onSwap,
   onRemove,
   onAddSet,
   onLogSet,
@@ -29,7 +29,7 @@ export default function ExerciseBlock({
           <div style={{ flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <div style={{ fontSize: 19, fontWeight: 800, color: '#fff', letterSpacing: -0.3 }}>{block.exercise.name}</div>
-              <button
+              {/* <button
                 onClick={onSwap}
                 style={{
                   fontSize: 11, fontWeight: 700, color: '#4ade80',
@@ -39,7 +39,7 @@ export default function ExerciseBlock({
                 }}
               >
                 ⇄ Swap
-              </button>
+              </button> */}
             </div>
             {lastTimeStr && (
               <div style={{ fontSize: 11, color: 'var(--hint)', marginTop: 3, fontWeight: 500 }}>Last: {lastTimeStr}</div>
