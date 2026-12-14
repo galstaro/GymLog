@@ -45,3 +45,6 @@ android/.kotlin
 
 # Claude Code local permissions (per-machine)
 .claude/settings.local.json
+
+# Cloudflare local state
+.wrangler/

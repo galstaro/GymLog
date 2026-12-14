@@ -67,7 +67,7 @@ export default function LoginPage() {
 
       {/* Logo */}
       <div style={{ marginBottom: 44, textAlign: 'center', position: 'relative', zIndex: 1, animation: 'fadeUp .5s ease both' }}>
-        <div style={{ fontFamily: 'Pacifico, cursive', fontSize: 46, color: 'var(--green)', lineHeight: 1.1, marginBottom: 10 }}>GymLog</div>
+        <div style={{ fontFamily: 'Pacifico, cursive', fontSize: 46, color: 'var(--green)', lineHeight: 1.5, marginBottom: 8 }}>GymLog</div>
         <div style={{ fontSize: 14, color: 'var(--hint)', fontWeight: 500, letterSpacing: '0.01em' }}>
           Track every rep. Beat every session.
         </div>

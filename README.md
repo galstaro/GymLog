@@ -38,3 +38,24 @@ device and are written with upsert, so a retry after a flaky connection never cr
 The queue lives in localStorage and flushes on reconnect, when the app returns to the foreground,
 and every 30 seconds. Post-workout bookkeeping (streaks, milestones) waits until the workout has
 uploaded — see `src/lib/completion.js`.
+
+## Deploying the web app (Cloudflare)
+The web/PWA version is hosted as static files on Cloudflare Workers; Supabase stays the backend.
+Config: `wrangler.jsonc` (SPA routing) and `public/_headers` (caching + security headers).
+
+**First time**
+1. `npx wrangler login` (opens the browser to sign in to Cloudflare)
+2. `npm run deploy` — builds with your local `.env` and uploads `dist/`
+3. In Supabase → Authentication → URL Configuration, add the new address
+   (e.g. `https://gymlog.<your-subdomain>.workers.dev` or your own domain) to **Site URL** / **Redirect URLs**,
+   otherwise Google sign-in won't return to the site.
+4. Optional: add a custom domain in the Cloudflare dashboard (Workers → gymlog → Settings → Domains & Routes).
+
+**After that:** `npm run deploy` for every release.
+
+Deploying from GitHub instead (Cloudflare dashboard → Workers → Import a repository) works too:
+build command `npm run build`, deploy command `npx wrangler deploy`, and set
+`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (and `VITE_SENTRY_DSN`) as **build** variables —
+they're baked into the bundle at build time. The anon key is meant to be public; RLS protects the data.
+
+Privacy policy and terms are served at `/privacy` and `/terms` (use these URLs in App Store Connect and Google Play).

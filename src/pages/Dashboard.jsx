@@ -267,7 +267,7 @@ export default function Dashboard() {
       {/* Top bar */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px 18px' }}>
         <div>
-          <div style={{ fontFamily: 'Pacifico, cursive', fontSize: 26, color: 'var(--green)', lineHeight: 1.2 }}>GymLog</div>
+          <div style={{ fontFamily: 'Pacifico, cursive', fontSize: 26, color: 'var(--green)', lineHeight: 1.5 }}>GymLog</div>
           <div style={{ fontSize: 15, color: 'var(--text-2)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>{greeting}, {name}</span>
             <SyncBadge />

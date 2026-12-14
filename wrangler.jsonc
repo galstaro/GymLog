@@ -1,0 +1,13 @@
+// Cloudflare Workers — hosts the GymLog web app (PWA) as static files.
+// The backend stays on Supabase; this only serves what `npm run build` puts in dist/.
+// Deploy: `npm run deploy` (first time: `npx wrangler login`).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "gymlog",
+  "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths like /workout/123 load the app instead of a 404
+    "not_found_handling": "single-page-application"
+  }
+}
