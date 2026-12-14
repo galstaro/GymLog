@@ -7,6 +7,10 @@ import StreakCard from '../components/StreakCard.jsx'
 import Onboarding from '../components/Onboarding.jsx'
 import { computeStreakStatus, isStreakBroken, maybeNotifyStreak } from '../lib/streaks.js'
 import { getLocalDateStr } from '../lib/workoutHelpers.js'
+import { flushWithTimeout, pendingCount } from '../lib/syncQueue.js'
+import { processPendingCompletions } from '../lib/completion.js'
+import { listTemplates, hasActiveWorkout } from '../lib/templates.js'
+import SyncBadge from '../components/SyncBadge.jsx'
 
 const ONBOARDED_KEY = 'gymlog-onboarded'
 
@@ -164,6 +168,12 @@ function WeeklyGoalCard({ done, goal, weekDays, onEdit }) {
   )
 }
 
+const chipStyle = {
+  flexShrink: 0, minHeight: 40, padding: '0 14px', borderRadius: 12, whiteSpace: 'nowrap',
+  fontSize: 13, fontWeight: 700, color: 'var(--neon)',
+  background: 'rgba(74,222,128,.06)', border: '1px solid rgba(74,222,128,.2)',
+}
+
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 export default function Dashboard() {
   const { user } = useAuth()
@@ -180,6 +190,10 @@ export default function Dashboard() {
   useEffect(() => { if (user) load() }, [user, location.key])
 
   async function load() {
+    // Upload anything logged offline first so the numbers below include it.
+    await flushWithTimeout(3000)
+    if (pendingCount() === 0) processPendingCompletions(user.id).catch(() => {})
+
     const today = new Date()
     const weekStartDate = new Date(today)
     const dayOfWeek = today.getDay()
@@ -221,27 +235,31 @@ export default function Dashboard() {
       return { trained: workoutDates.has(dateStr), isToday: dateStr === todayStr, isFuture: dateStr > todayStr }
     })
 
-    // Recent workouts enriched
-    const recentWorkouts = await Promise.all(workouts.slice(0, 5).map(async (w) => {
-      const { data: wSets } = await supabase.from('sets')
-        .select('exercise_id, weight_kg, reps').eq('workout_id', w.id)
-      const exerciseIds = [...new Set(wSets?.map(s => s.exercise_id) || [])]
+    // Recent workouts enriched — one query for all their sets instead of 2 per workout
+    const recent = workouts.slice(0, 5)
+    const { data: recentSets } = recent.length
+      ? await supabase.from('sets')
+        .select('workout_id, exercise_id, weight_kg, reps, exercises(name, muscle_group)')
+        .in('workout_id', recent.map(w => w.id))
+        .order('created_at')
+      : { data: [] }
+    const recentWorkouts = recent.map(w => {
+      const wSets = (recentSets || []).filter(s => s.workout_id === w.id)
+      const exMap = new Map()
+      for (const s of wSets) if (!exMap.has(s.exercise_id)) exMap.set(s.exercise_id, s.exercises)
+      const exerciseIds = [...exMap.keys()]
+      const exData = [...exMap.values()].filter(Boolean)
       const exerciseCount = exerciseIds.length
-      const volume = wSets?.reduce((sum, s) => sum + s.weight_kg * s.reps, 0) || 0
+      const volume = wSets.reduce((sum, s) => sum + s.weight_kg * s.reps, 0)
       let title = w.notes
-      if (!title && exerciseIds.length > 0) {
-        const { data: exData } = await supabase.from('exercises').select('name, muscle_group').in('id', exerciseIds)
-        const muscleGroups = new Set(exData?.map(e => e.muscle_group) || [])
-        if (muscleGroups.size > 3) {
-          title = 'Full Body'
-        } else {
-          title = exData?.slice(0, 2).map(e => e.name).join(' + ') || `${exerciseCount} exercises`
-        }
+      if (!title && exerciseCount > 0) {
+        const muscleGroups = new Set(exData.map(e => e.muscle_group))
+        title = muscleGroups.size > 3 ? 'Full Body' : (exData.slice(0, 2).map(e => e.name).join(' + ') || `${exerciseCount} exercises`)
       } else if (!title) {
         title = 'Workout'
       }
-      return { ...w, exerciseCount, volume, title }
-    }))
+      return { ...w, exerciseCount, exerciseIds, volume, title }
+    })
 
     const enriched = recentWorkouts.map((w, i) => {
       const prev = recentWorkouts[i + 1]
@@ -256,7 +274,10 @@ export default function Dashboard() {
     const streakStatus = computeStreakStatus(settings, workoutsThisWeek)
     const longestStreak = settings.longest_streak || 0
 
-    setData({ goal: goal ?? 3, workoutsThisWeek, weekDays, weekVolume, recentWorkouts: enriched, streakStatus, longestStreak, settings })
+    const templates = await listTemplates(user.id)
+    const lastWithExercises = enriched.find(w => w.exerciseIds.length > 0)
+
+    setData({ goal: goal ?? 3, workoutsThisWeek, weekDays, weekVolume, recentWorkouts: enriched, streakStatus, longestStreak, settings, templates, lastWorkout: lastWithExercises })
 
     // Streak break detection
     if (isStreakBroken(settings)) setStreakBroken(true)
@@ -294,6 +315,11 @@ export default function Dashboard() {
     setData(d => d ? { ...d, streakStatus: { ...d.streakStatus, state: 'normal', currentStreak: 0 } } : d)
   }
 
+  function startFrom(exerciseIds) {
+    if (hasActiveWorkout()) { navigate('/workout/active'); return }
+    navigate('/workout/active', { state: { exerciseIds } })
+  }
+
   async function requestNotifPermission() {
     if (!('Notification' in window)) return
     await Notification.requestPermission()
@@ -314,8 +340,9 @@ export default function Dashboard() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px 12px' }}>
         <div>
           <div style={{ fontFamily: 'Pacifico, cursive', fontSize: 28, color: '#4ade80', lineHeight: 1.1 }}>GymLog</div>
-          <div style={{ fontSize: 13, color: 'var(--hint)', marginTop: 8, fontWeight: 500 }}>
-            Hey, <span style={{ color: 'var(--muted)' }}>{name}</span> 👋
+          <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 8, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span>Hey, <span style={{ color: 'var(--text2)' }}>{name}</span> 👋</span>
+            <SyncBadge />
           </div>
         </div>
         <div style={{ position: 'relative' }}>
@@ -372,8 +399,24 @@ export default function Dashboard() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
             <path d="M13 2L4.5 13H12L11 22l8.5-11H13L13 2z" fill="#000" />
           </svg>
-          Start Workout
+          {hasActiveWorkout() ? 'Resume Workout' : 'Start Workout'}
         </button>
+
+        {/* Quick start: repeat last + saved templates */}
+        {!hasActiveWorkout() && (data.lastWorkout || data.templates.length > 0) && (
+          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', marginTop: 10, paddingBottom: 2, scrollbarWidth: 'none' }}>
+            {data.lastWorkout && (
+              <button onClick={() => startFrom(data.lastWorkout.exerciseIds)} style={chipStyle}>
+                ↻ Repeat “{data.lastWorkout.title.length > 22 ? data.lastWorkout.title.slice(0, 21) + '…' : data.lastWorkout.title}”
+              </button>
+            )}
+            {data.templates.map(t => (
+              <button key={t.id} onClick={() => startFrom(t.exercise_ids)} style={chipStyle}>
+                ☆ {t.name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Stats row */}

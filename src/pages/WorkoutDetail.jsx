@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import ExercisePicker from '../components/ExercisePicker.jsx'
 import { getMondayStr } from '../lib/streaks.js'
+import { saveTemplate, hasActiveWorkout } from '../lib/templates.js'
 
 async function recomputeStreak(userId, weeklyGoal) {
   const { data: workouts } = await supabase
@@ -71,6 +72,8 @@ export default function WorkoutDetail() {
   const [editMode, setEditMode] = useState(false)
   const [editingBlock, setEditingBlock] = useState(null) // index | null
   const [saving, setSaving] = useState(false)
+  const [templateName, setTemplateName] = useState(null) // null = closed
+  const [templateMsg, setTemplateMsg] = useState('')
 
   useEffect(() => { if (user) load() }, [user, id])
 
@@ -91,6 +94,20 @@ export default function WorkoutDetail() {
     }
     setBlocks(Object.values(map))
     setLoading(false)
+  }
+
+  const exerciseIds = blocks.map(b => b.sets[0]?.exercise_id).filter(Boolean)
+
+  function repeatWorkout() {
+    if (hasActiveWorkout()) { navigate('/workout/active'); return }
+    navigate('/workout/active', { state: { exerciseIds } })
+  }
+
+  async function submitTemplate() {
+    if (!templateName?.trim()) return
+    const ok = await saveTemplate(user.id, templateName, exerciseIds)
+    setTemplateMsg(ok ? 'Saved — find it under Start Workout' : "Couldn't save template. Has the database update been run?")
+    if (ok) setTemplateName(null)
   }
 
   async function deleteWorkout() {
@@ -217,6 +234,35 @@ export default function WorkoutDetail() {
           </div>
         ))}
       </div>
+
+      {/* Repeat / save as template */}
+      {!editMode && exerciseIds.length > 0 && (
+        <div style={{ margin: '0 16px 20px' }}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={repeatWorkout} style={{ flex: 1, minHeight: 46, borderRadius: 12, fontSize: 14, fontWeight: 800, color: '#000', background: 'linear-gradient(135deg,#22c55e,#4ade80)' }}>
+              ↻ Repeat workout
+            </button>
+            <button onClick={() => { setTemplateMsg(''); setTemplateName(templateName === null ? '' : null) }} style={{ flex: 1, minHeight: 46, borderRadius: 12, fontSize: 14, fontWeight: 700, color: '#4ade80', border: '1px solid rgba(74,222,128,.25)', background: 'rgba(74,222,128,.06)' }}>
+              ☆ Save as template
+            </button>
+          </div>
+          {templateName !== null && (
+            <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+              <input
+                autoFocus value={templateName} maxLength={40}
+                onChange={e => setTemplateName(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && submitTemplate()}
+                placeholder="Template name, e.g. Push day"
+                style={{ flex: 1, minHeight: 44, borderRadius: 12, padding: '0 14px', background: '#111', border: '1px solid #2a2a2a', color: '#fff', fontSize: 16 }}
+              />
+              <button onClick={submitTemplate} disabled={!templateName.trim()} style={{ minHeight: 44, padding: '0 16px', borderRadius: 12, fontSize: 14, fontWeight: 800, background: '#22c55e', color: '#000', opacity: templateName.trim() ? 1 : 0.4 }}>
+                Save
+              </button>
+            </div>
+          )}
+          {templateMsg && <div style={{ fontSize: 12, color: '#888', marginTop: 8 }}>{templateMsg}</div>}
+        </div>
+      )}
 
       {/* Exercise blocks */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, margin: '0 16px' }}>

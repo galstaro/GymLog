@@ -3,19 +3,27 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth.jsx'
 import BottomNav from '../components/BottomNav.jsx'
+import { e1rm } from '../lib/strength.js'
+
+const METRICS = [
+  { key: 'e1rm', label: 'Est. 1RM', unit: 'kg', hint: 'Estimated one-rep max — counts reps, not just weight' },
+  { key: 'maxWeight', label: 'Max weight', unit: 'kg', hint: 'Heaviest set each session' },
+  { key: 'volume', label: 'Volume', unit: 'kg', hint: 'Weight × reps, all sets' },
+]
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-function Chart({ sessions }) {
+function Chart({ sessions, metric }) {
+  const val = s => s[metric]
   if (sessions.length < 2) return null
   const W = 308, H = 130
   const padL = 34, padR = 12, padT = 14, padB = 22
   const cW = W - padL - padR, cH = H - padT - padB
 
-  const weights = sessions.map(s => s.maxWeight)
+  const weights = sessions.map(val)
   const rawMin = Math.min(...weights), rawMax = Math.max(...weights)
   const spread = rawMax - rawMin || 10
-  const minW = Math.floor((rawMin - spread * 0.3) / 5) * 5
+  const minW = Math.max(0, Math.floor((rawMin - spread * 0.3) / 5) * 5)
   const maxW = Math.ceil((rawMax + spread * 0.2) / 5) * 5
 
   const timestamps = sessions.map(s => new Date(s.date).getTime())
@@ -23,13 +31,13 @@ function Chart({ sessions }) {
   const rangeT = maxT - minT || 1
 
   const px = s => padL + ((new Date(s.date).getTime() - minT) / rangeT) * cW
-  const py = s => padT + (1 - (s.maxWeight - minW) / (maxW - minW)) * cH
+  const py = s => padT + (1 - (val(s) - minW) / (maxW - minW)) * cH
 
   const pts = sessions.map(s => `${px(s)},${py(s)}`)
   const last = sessions[sessions.length - 1]
   const areaD = `M ${pts.join(' L ')} L ${px(last)},${padT + cH} L ${px(sessions[0])},${padT + cH} Z`
 
-  const prSession = sessions.reduce((a, b) => a.maxWeight >= b.maxWeight ? a : b)
+  const prSession = sessions.reduce((a, b) => val(a) >= val(b) ? a : b)
 
   // Y grid: 3 levels
   const gridLevels = [0, 0.5, 1].map(t => ({
@@ -40,7 +48,7 @@ function Chart({ sessions }) {
   // X labels: first unique month per occurrence + "Today" for last
   const xLabels = []
   const seenMonths = new Set()
-  sessions.forEach((s, i) => {
+  sessions.forEach((s) => {
     const d = new Date(s.date)
     const key = `${d.getFullYear()}-${d.getMonth()}`
     if (!seenMonths.has(key)) {
@@ -87,7 +95,7 @@ function Chart({ sessions }) {
 
       {/* Dots */}
       {sessions.map((s, i) => {
-        const isPR = s.date === prSession.date && s.maxWeight === prSession.maxWeight
+        const isPR = s === prSession
         return (
           <circle key={i} cx={px(s)} cy={py(s)}
             r={isPR ? 5.5 : 3.5} fill="#22c55e"
@@ -115,6 +123,7 @@ export default function ExerciseProgress() {
   const [exercise, setExercise] = useState(null)
   const [sessions, setSessions] = useState([])
   const [loading, setLoading] = useState(true)
+  const [metric, setMetric] = useState('e1rm')
 
   useEffect(() => { if (user) load() }, [user, id])
 
@@ -130,9 +139,10 @@ export default function ExerciseProgress() {
     const byWorkout = {}
     for (const s of (setsRes.data || [])) {
       const date = s.workouts?.date || s.created_at?.split('T')[0]
-      if (!byWorkout[date]) byWorkout[date] = { date, sets: [], maxWeight: 0, volume: 0 }
+      if (!byWorkout[date]) byWorkout[date] = { date, sets: [], maxWeight: 0, volume: 0, e1rm: 0 }
       byWorkout[date].sets.push(s)
       byWorkout[date].maxWeight = Math.max(byWorkout[date].maxWeight, s.weight_kg)
+      byWorkout[date].e1rm = Math.max(byWorkout[date].e1rm, e1rm(s.weight_kg, s.reps))
       byWorkout[date].volume += s.weight_kg * s.reps
     }
     setSessions(Object.values(byWorkout).sort((a, b) => a.date.localeCompare(b.date)))
@@ -146,6 +156,8 @@ export default function ExerciseProgress() {
   )
 
   const pr = sessions.length ? Math.max(...sessions.map(s => s.maxWeight)) : null
+  const bestE1rm = sessions.length ? Math.max(...sessions.map(s => s.e1rm)) : 0
+  const m = METRICS.find(x => x.key === metric)
 
   return (
     <div style={{ flex: 1, paddingBottom: 'var(--page-pb)', background: '#0a0a0a' }}>
@@ -168,14 +180,30 @@ export default function ExerciseProgress() {
           <span style={{ fontSize: 12, padding: '4px 10px', borderRadius: 8, background: 'rgba(34,197,94,.1)', border: '1px solid rgba(34,197,94,.25)', color: '#22c55e', fontWeight: 500 }}>
             Personal Record: {pr} kg
           </span>
+          {bestE1rm > 0 && (
+            <span style={{ fontSize: 12, padding: '4px 10px', borderRadius: 8, marginLeft: 6, background: '#151515', border: '1px solid #262626', color: '#bbb', fontWeight: 500 }}>
+              Est. 1RM: {bestE1rm} kg
+            </span>
+          )}
         </div>
       )}
-      <div style={{ fontSize: 12, color: '#555', margin: '0 20px 16px' }}>Max weight over time</div>
+
+      {/* Metric toggle */}
+      <div role="tablist" style={{ display: 'flex', gap: 4, margin: '12px 16px 8px', padding: 4, background: '#111', border: '1px solid #1a1a1a', borderRadius: 12 }}>
+        {METRICS.map(x => (
+          <button key={x.key} role="tab" aria-selected={metric === x.key} onClick={() => setMetric(x.key)} style={{
+            flex: 1, minHeight: 36, borderRadius: 9, fontSize: 13, fontWeight: 700,
+            background: metric === x.key ? 'rgba(34,197,94,.14)' : 'transparent',
+            color: metric === x.key ? '#4ade80' : '#888',
+          }}>{x.label}</button>
+        ))}
+      </div>
+      <div style={{ fontSize: 12, color: '#888', margin: '0 20px 12px' }}>{m.hint}</div>
 
       {/* Chart */}
       <div style={{ margin: '0 16px 24px', background: '#111', borderRadius: 16, border: '1px solid #1a1a1a', padding: '14px 10px 10px' }}>
-        {sessions.length >= 2 ? (
-          <Chart sessions={sessions} />
+        {sessions.filter(s => s[metric] > 0).length >= 2 ? (
+          <Chart sessions={sessions.filter(s => s[metric] > 0)} metric={metric} />
         ) : (
           <div style={{ textAlign: 'center', padding: '28px 0', color: '#333', fontSize: 13 }}>
             Log at least 2 sessions to see the chart

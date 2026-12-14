@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth, signOut } from '../hooks/useAuth.jsx'
 import BottomNav from '../components/BottomNav.jsx'
+import { listTemplates, deleteTemplate } from '../lib/templates.js'
+import { exportWorkoutsCsv } from '../lib/exportCsv.js'
+import { flushWithTimeout, pendingCount } from '../lib/syncQueue.js'
 
 export default function SettingsPage() {
   const { user } = useAuth()
@@ -13,6 +16,14 @@ export default function SettingsPage() {
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [deleteInput, setDeleteInput] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [templates, setTemplates] = useState([])
+  const [exporting, setExporting] = useState(false)
+  const [exportMsg, setExportMsg] = useState('')
+  const [signOutWarn, setSignOutWarn] = useState(false)
+
+  useEffect(() => {
+    if (user) listTemplates(user.id).then(setTemplates)
+  }, [user])
 
   useEffect(() => {
     if (user) setName(user.user_metadata?.full_name || user.email?.split('@')[0] || '')
@@ -25,6 +36,31 @@ export default function SettingsPage() {
     setSaving(false)
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
+  }
+
+  async function removeTemplate(id) {
+    if (await deleteTemplate(id)) setTemplates(t => t.filter(x => x.id !== id))
+  }
+
+  async function doExport() {
+    setExporting(true)
+    setExportMsg('')
+    try {
+      const n = await exportWorkoutsCsv(user.id)
+      setExportMsg(`Exported ${n.toLocaleString()} sets`)
+    } catch {
+      setExportMsg('Export failed — check your connection and try again')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  // Signing out with sets still waiting to upload would lose them.
+  async function handleSignOut() {
+    await flushWithTimeout(4000)
+    if (pendingCount() > 0 && !signOutWarn) { setSignOutWarn(true); return }
+    localStorage.removeItem('gymlog_sync_queue')
+    signOut()
   }
 
   async function deleteAccount() {
@@ -60,7 +96,7 @@ export default function SettingsPage() {
             onChange={e => setName(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && saveName()}
             placeholder="Your name"
-            style={{ flex: 1, padding: '12px 14px', borderRadius: 12, background: '#0a0a0a', border: '1px solid #1e1e1e', color: '#fff', fontSize: 15, outline: 'none', minHeight: 48 }}
+            style={{ flex: 1, minWidth: 0, padding: '12px 14px', borderRadius: 12, background: '#0a0a0a', border: '1px solid #1e1e1e', color: '#fff', fontSize: 16, outline: 'none', minHeight: 48 }}
           />
           <button onClick={saveName} disabled={saving || !name.trim()} style={{
             padding: '12px 18px', borderRadius: 12, fontSize: 14, fontWeight: 700, minHeight: 48,
@@ -75,10 +111,45 @@ export default function SettingsPage() {
         <div style={{ fontSize: 12, color: '#444', fontWeight: 500 }}>{user?.email}</div>
       </div>
 
+      {/* Templates */}
+      <div style={{ margin: '0 16px 6px', fontSize: 11, fontWeight: 700, color: '#888', letterSpacing: '0.1em', textTransform: 'uppercase' }}>Workout templates</div>
+      <div style={{ margin: '8px 16px 20px', background: '#131313', borderRadius: 18, border: '1px solid #1e1e1e', overflow: 'hidden' }}>
+        {templates.length === 0 ? (
+          <div style={{ padding: 16, fontSize: 13, color: '#888', lineHeight: 1.5 }}>
+            No templates yet. Open any past workout and tap “Save as template”.
+          </div>
+        ) : templates.map((t, i) => (
+          <div key={t.id} style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', minHeight: 56, borderTop: i ? '1px solid #1e1e1e' : 'none' }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 15, fontWeight: 600, color: '#eee' }}>{t.name}</div>
+              <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>{t.exercise_ids.length} exercises</div>
+            </div>
+            <button onClick={() => removeTemplate(t.id)} aria-label={`Delete template ${t.name}`} style={{ fontSize: 13, fontWeight: 600, color: '#ff6666', padding: '8px 10px', minHeight: 40 }}>
+              Delete
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {/* Data */}
+      <div style={{ margin: '0 16px 6px', fontSize: 11, fontWeight: 700, color: '#888', letterSpacing: '0.1em', textTransform: 'uppercase' }}>Your data</div>
+      <div style={{ margin: '8px 16px 20px', background: '#131313', borderRadius: 18, border: '1px solid #1e1e1e', overflow: 'hidden' }}>
+        <button onClick={doExport} disabled={exporting} style={{
+          width: '100%', padding: '16px', minHeight: 56, textAlign: 'left',
+          fontSize: 15, fontWeight: 600, color: '#e2e2e8', display: 'flex', alignItems: 'center', gap: 12,
+        }}>
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+            <path d="M10 3v10M6 9l4 4 4-4M4 16h12" stroke="#4ade80" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {exporting ? 'Preparing export…' : 'Export all workouts (CSV)'}
+        </button>
+        {exportMsg && <div style={{ padding: '0 16px 14px 46px', fontSize: 12, color: '#888' }}>{exportMsg}</div>}
+      </div>
+
       {/* Account section */}
       <div style={{ margin: '0 16px 6px', fontSize: 11, fontWeight: 700, color: '#555', letterSpacing: '0.1em', textTransform: 'uppercase' }}>Account</div>
       <div style={{ margin: '8px 16px 20px', background: '#131313', borderRadius: 18, border: '1px solid #1e1e1e', overflow: 'hidden' }}>
-        <button onClick={() => signOut()} style={{
+        <button onClick={handleSignOut} style={{
           width: '100%', padding: '16px', minHeight: 56, textAlign: 'left',
           fontSize: 15, fontWeight: 600, color: '#999',
           borderBottom: '1px solid #1e1e1e', display: 'flex', alignItems: 'center', gap: 12,
@@ -87,7 +158,7 @@ export default function SettingsPage() {
             <path d="M7 3H4a1 1 0 00-1 1v12a1 1 0 001 1h3" stroke="#666" strokeWidth="1.6" strokeLinecap="round" />
             <path d="M13 14l4-4-4-4M17 10H8" stroke="#666" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          Sign Out
+          {signOutWarn ? `Sign out anyway? ${pendingCount()} unsynced change(s) will be lost` : 'Sign Out'}
         </button>
         <button onClick={() => setDeleteConfirm(true)} style={{
           width: '100%', padding: '16px', minHeight: 56, textAlign: 'left',
