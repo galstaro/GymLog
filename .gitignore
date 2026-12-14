@@ -42,3 +42,6 @@ android/.idea
 android/.kotlin
 *.keystore
 !debug.keystore
+
+# Claude Code local permissions (per-machine)
+.claude/settings.local.json
