@@ -66,7 +66,7 @@ const ShareableCard = forwardRef(function ShareableCard({ heroStat, stats, displ
           </div>
         )}
         <div style={{
-          fontSize: 58, fontWeight: 900, color: '#fff',
+          fontSize: String(heroNumber).length > 9 ? 42 : 58, fontWeight: 900, color: '#fff',
           letterSpacing: -2, lineHeight: 1,
           textShadow: '0 0 40px rgba(74,222,128,0.15)',
         }}>

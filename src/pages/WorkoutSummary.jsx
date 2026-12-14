@@ -1,9 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth.jsx'
-import { getMondayStr, getLastMondayStr } from '../lib/streaks.js'
-import { checkNewMilestones } from '../lib/milestones.js'
+import { completeWorkout } from '../lib/completion.js'
 import MilestoneCelebration from '../components/MilestoneCelebration.jsx'
 
 function fmt(s) {
@@ -23,88 +21,31 @@ export default function WorkoutSummary() {
   const [newMilestones, setNewMilestones] = useState([])
   const [celebrationIdx, setCelebrationIdx] = useState(0)
 
-  if (!state) { navigate('/'); return null }
+  const [msg] = useState(() => MSGS[Math.floor(Math.random() * MSGS.length)])
+  const [offline, setOffline] = useState(false)
 
-  const { workoutId, duration, exerciseSummary = [] } = state
+  const { workoutId, duration, exerciseSummary = [] } = state || {}
   const done = exerciseSummary.filter(e => e.doneSets > 0)
   const totalSets = done.reduce((s, e) => s + e.doneSets, 0)
   const totalVolume = Math.round(done.reduce((s, e) => s + e.volume, 0))
-  const msg = MSGS[Math.floor(Math.random() * MSGS.length)]
 
   useEffect(() => {
-    if (user) processWorkoutCompletion()
-  }, [user])
-
-  async function processWorkoutCompletion() {
-    // Load settings (upsert ensures row exists)
-    await supabase.from('user_settings').upsert({ user_id: user.id }, { onConflict: 'user_id', ignoreDuplicates: true })
-    const { data: settings } = await supabase.from('user_settings')
-      .select('*').eq('user_id', user.id).single()
-    if (!settings) return
-
-    const goal = settings.weekly_workout_goal || 3
-    const thisWeekMon = getMondayStr()
-    const lastWeekMon = getLastMondayStr()
-
-    // Count workouts this week (current workout already saved)
-    const { count: weekCount } = await supabase.from('workouts')
-      .select('*', { count: 'exact', head: true })
-      .eq('user_id', user.id)
-      .gte('date', thisWeekMon)
-
-    // Compute new totals
-    const newTotalWorkouts = (settings.total_workouts || 0) + 1
-    const newTotalVolume = (settings.total_volume_kg || 0) + totalVolume
-
-    // Compute streak increment
-    let currentStreak = settings.current_streak || 0
-    let longestStreak = settings.longest_streak || 0
-    let lastStreakWeek = settings.last_streak_week || null
-
-    const goalNowMet = (weekCount || 1) >= goal
-    const alreadyCounted = lastStreakWeek === thisWeekMon
-
-    if (goalNowMet && !alreadyCounted) {
-      if (!lastStreakWeek || lastStreakWeek === lastWeekMon) {
-        currentStreak += 1   // continuous
-      } else {
-        currentStreak = 1    // gap → fresh start
+    if (!state) { navigate('/', { replace: true }); return }
+    if (!user) return
+    let cancelled = false
+    completeWorkout(user.id, workoutId, totalVolume).then(res => {
+      if (cancelled) return
+      if (res.deferred) { setOffline(true); return }
+      if (res.earned?.length) {
+        // Delay so the summary screen is visible first
+        setTimeout(() => { if (!cancelled) { setNewMilestones(res.earned); setCelebrationIdx(0) } }, 1200)
       }
-      lastStreakWeek = thisWeekMon
-      longestStreak = Math.max(longestStreak, currentStreak)
-    }
+    })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, workoutId])
 
-    // Save
-    await supabase.from('user_settings').update({
-      current_streak: currentStreak,
-      longest_streak: longestStreak,
-      last_streak_week: lastStreakWeek,
-      total_workouts: newTotalWorkouts,
-      total_volume_kg: newTotalVolume,
-    }).eq('user_id', user.id)
-
-    // Check milestones
-    const { data: existingMilestones } = await supabase.from('user_milestones')
-      .select('milestone_id').eq('user_id', user.id)
-    const unlockedIds = new Set((existingMilestones || []).map(m => m.milestone_id))
-
-    const earned = checkNewMilestones({
-      totalWorkouts: newTotalWorkouts,
-      currentStreak,
-      totalVolume: newTotalVolume,
-    }, unlockedIds)
-
-    if (earned.length > 0) {
-      await supabase.from('user_milestones').insert(
-        earned.map(m => ({ user_id: user.id, milestone_id: m.id }))
-      )
-      // Delay so the summary screen is visible first
-      setTimeout(() => {
-        setNewMilestones(earned)
-        setCelebrationIdx(0)
-      }, 1200)
-    }
-  }
+  if (!state) return null
 
   function dismissCelebration() {
     if (celebrationIdx < newMilestones.length - 1) {
@@ -137,6 +78,12 @@ export default function WorkoutSummary() {
       <div style={{ fontSize: 15, color: '#555', marginBottom: 36, fontWeight: 500, animation: 'fadeUp .5s ease .25s both' }}>
         {msg}
       </div>
+
+      {offline && (
+        <div style={{ width: '100%', maxWidth: 360, marginTop: -20, marginBottom: 20, padding: '10px 14px', borderRadius: 12, background: 'var(--warn-bg)', border: '1px solid rgba(245,158,11,.25)', color: 'var(--warn-tx)', fontSize: 13, textAlign: 'center', position: 'relative', zIndex: 1 }}>
+          Saved on your phone. Streaks and milestones will update once you're back online.
+        </div>
+      )}
 
       {/* Stats grid */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, width: '100%', maxWidth: 360, marginBottom: 18, animation: 'fadeUp .5s ease .35s both' }}>

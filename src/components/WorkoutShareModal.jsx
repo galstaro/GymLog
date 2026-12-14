@@ -8,7 +8,7 @@ function buildHeroStat(shareData) {
   if (prExercise) {
     return {
       type: 'pr',
-      displayValue: `${prExercise.weight}kg`,
+      displayValue: prExercise.weight > 0 ? `${prExercise.weight}kg${prExercise.reps > 1 ? ` × ${prExercise.reps}` : ''}` : `${prExercise.reps} reps`,
       label: prExercise.name,
       subLabel: 'New Record 🏆',
     }

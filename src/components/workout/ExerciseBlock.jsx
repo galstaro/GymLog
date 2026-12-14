@@ -1,6 +1,7 @@
 import VolBadge from './VolBadge.jsx'
 import StuckBanner from './StuckBanner.jsx'
 import SetRow from './SetRow.jsx'
+import { fmtRest, DEFAULT_REST } from '../../lib/strength.js'
 
 export default function ExerciseBlock({
   block,
@@ -10,6 +11,8 @@ export default function ExerciseBlock({
   onAddSet,
   onLogSet,
   onAdjustSet,
+  onUndoSet,
+  onCycleRest,
 }) {
   const doneSets = block.sets.filter(s => s.done)
   const currentVol = doneSets.reduce((sum, s) => sum + (s.weight || 0) * s.reps, 0)
@@ -46,8 +49,14 @@ export default function ExerciseBlock({
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-            <VolBadge current={currentVol || null} prev={block.prevVolume || null} />
-            <button onClick={onRemove} style={{ color: '#333', fontSize: 22, lineHeight: 1, width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
+            <VolBadge current={currentVol || null} prev={block.prevVolume || null} complete={doneSets.length >= block.lastSets.length} />
+            <button onClick={onCycleRest} aria-label="Change rest time" title="Rest time — tap to change" style={{
+              fontSize: 11, fontWeight: 700, color: 'var(--muted)', fontVariantNumeric: 'tabular-nums',
+              border: '1px solid var(--border)', borderRadius: 8, padding: '4px 7px', minHeight: 28,
+            }}>
+              ⏱ {fmtRest(block.rest || DEFAULT_REST)}
+            </button>
+            <button onClick={onRemove} aria-label={`Remove ${block.exercise.name}`} style={{ color: '#555', fontSize: 22, lineHeight: 1, width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
           </div>
         </div>
 
@@ -65,6 +74,7 @@ export default function ExerciseBlock({
             set={set}
             index={si}
             onLog={() => onLogSet(si)}
+            onUndo={() => onUndoSet?.(si)}
             onAdjust={(field, delta) => onAdjustSet(si, field, delta)}
           />
         ))}

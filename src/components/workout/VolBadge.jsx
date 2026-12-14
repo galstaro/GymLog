@@ -1,7 +1,10 @@
-export default function VolBadge({ current, prev }) {
+// `complete`: today has at least as many sets as last time. Until then only show gains,
+// so a half-finished exercise doesn't flash a discouraging red number.
+export default function VolBadge({ current, prev, complete = true }) {
   if (!prev || !current) return null
   const pct = ((current - prev) / prev * 100)
-  if (Math.abs(pct) < 0.5) return (
+  if (pct < 0 && !complete) return null
+  if (Math.abs(pct) < 0.5) return !complete ? null : (
     <span style={{ fontSize: 11, padding: '3px 9px', borderRadius: 20, background: '#1e1e1e', border: '1px solid #2a2a2a', color: '#555', fontWeight: 600 }}>Same</span>
   )
   const up = pct > 0

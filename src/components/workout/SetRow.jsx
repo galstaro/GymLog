@@ -1,6 +1,6 @@
 import Stepper from './Stepper.jsx'
 
-export default function SetRow({ set, index, onLog, onAdjust }) {
+export default function SetRow({ set, index, onLog, onAdjust, onUndo }) {
   return (
     <div style={{
       display: 'grid', gridTemplateColumns: '26px 1fr 1fr 46px',
@@ -38,7 +38,7 @@ export default function SetRow({ set, index, onLog, onAdjust }) {
           {set.pr && (
             <span style={{ fontSize: 14, lineHeight: 1 }} title="Personal Record">🏆</span>
           )}
-          <div style={{
+          <button onClick={onUndo} aria-label="Undo this set" title="Tap to undo" style={{
             width: 36, height: 36, borderRadius: 10,
             background: 'linear-gradient(135deg,#22c55e,#4ade80)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -47,10 +47,10 @@ export default function SetRow({ set, index, onLog, onAdjust }) {
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
               <path d="M2.5 8l4 4 7-7" stroke="#000" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-          </div>
+          </button>
         </div>
       ) : (
-        <button onClick={onLog} style={{
+        <button onClick={onLog} aria-label={`Log set ${index + 1}`} style={{
           width: 36, height: 36, borderRadius: 10,
           border: '1.5px solid rgba(34,197,94,.25)',
           background: 'rgba(34,197,94,.08)',

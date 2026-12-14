@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { enqueue, dropTagged, flush, uuid } from '../lib/syncQueue.js'
+import { bestOf, isPersonalRecord, withSet, getRest, setRestFor, nextRest } from '../lib/strength.js'
+import SyncBadge from '../components/SyncBadge.jsx'
 import { useAuth } from '../hooks/useAuth.jsx'
 import { fmtTime, adjustValue, getLocalDateStr } from '../lib/workoutHelpers.js'
 import { scheduleIn, cancel, requestPermission, hasPermission } from '../lib/notifications.js'
@@ -12,7 +15,6 @@ import ExerciseBlock from '../components/workout/ExerciseBlock.jsx'
 
 const REST_NOTIF_ID = 1001
 
-const REST_TOTAL = 90
 const ACTIVE_KEY = 'gymlog_active_workout'
 let lid = 0
 const mkSet = (w = 0, r = 0) => ({ lid: ++lid, weight: w, reps: r, done: false, pr: false })
@@ -20,6 +22,7 @@ const mkSet = (w = 0, r = 0) => ({ lid: ++lid, weight: w, reps: r, done: false, 
 export default function WorkoutLogger() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [blocks, setBlocks] = useState([])
   const [rest, setRest] = useState(null)
   const [elapsed, setElapsed] = useState(0)
@@ -29,9 +32,9 @@ export default function WorkoutLogger() {
   // const [swapBlock, setSwapBlock] = useState(null)
   const [shareData, setShareData] = useState(null)
   const workoutIdRef = useRef(null)
-  const creatingRef = useRef(null)
   const startRef = useRef(null)
   const restNotifRef = useRef(null)
+  const pendingTemplateRef = useRef(null)
 
   // Restore saved workout on mount, or start fresh
   useEffect(() => {
@@ -50,7 +53,25 @@ export default function WorkoutLogger() {
       }
     } catch { /* ignore corrupt data */ }
     startRef.current = Date.now()
+    // Starting from a template / "repeat": load once the signed-in user is known.
+    if (location.state?.exerciseIds?.length) pendingTemplateRef.current = location.state.exerciseIds
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    if (!user || !pendingTemplateRef.current) return
+    const ids = pendingTemplateRef.current
+    pendingTemplateRef.current = null
+    loadTemplate(ids)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user])
+
+  async function loadTemplate(ids) {
+    const { data } = await supabase.from('exercises').select('*').in('id', ids)
+    if (!data) return
+    const byId = Object.fromEntries(data.map(e => [e.id, e]))
+    for (const id of ids) if (byId[id]) await addExercise(byId[id])
+  }
 
   // Workout-duration timer
   useEffect(() => {
@@ -89,24 +110,14 @@ export default function WorkoutLogger() {
     return () => clearTimeout(id)
   }, [rest])
 
-  async function getOrCreateWorkout() {
+  // Workout ids are generated on the device so logging never waits on the network.
+  // The row itself goes through the sync queue ahead of its sets.
+  function getOrCreateWorkout() {
     if (workoutIdRef.current) return workoutIdRef.current
-    if (creatingRef.current) return creatingRef.current
-    const p = (async () => {
-      try {
-        const { data, error } = await supabase.from('workouts').insert({
-          user_id: user.id,
-          date: getLocalDateStr(),
-        }).select('id').single()
-        if (error || !data) throw new Error(error?.message || 'insert failed')
-        workoutIdRef.current = data.id
-        return data.id
-      } finally {
-        creatingRef.current = null
-      }
-    })()
-    creatingRef.current = p
-    return p
+    const id = uuid()
+    workoutIdRef.current = id
+    enqueue({ table: 'workouts', action: 'upsert', tag: id, values: { id, user_id: user.id, date: getLocalDateStr() } })
+    return id
   }
 
   async function checkStuck(userId, exerciseId) {
@@ -126,16 +137,16 @@ export default function WorkoutLogger() {
 
   async function addExercise(exercise) {
     setPickerOpen(false)
-    setBlocks(prev => [...prev, { exercise, sets: [mkSet()], lastSets: [], prevVolume: 0, stuck: null }])
+    setBlocks(prev => [...prev, { exercise, sets: [mkSet()], lastSets: [], prevVolume: 0, stuck: null, rest: getRest(exercise.id) }])
 
-    const [lastRes, stuckInfo, prRes] = await Promise.all([
+    const [lastRes, stuckInfo, histRes] = await Promise.all([
       supabase.from('sets').select('weight_kg, reps, workout_id')
         .eq('user_id', user.id).eq('exercise_id', exercise.id)
         .order('created_at', { ascending: false }).limit(30),
       checkStuck(user.id, exercise.id),
-      supabase.from('sets').select('weight_kg')
+      supabase.from('sets').select('weight_kg, reps')
         .eq('user_id', user.id).eq('exercise_id', exercise.id)
-        .order('weight_kg', { ascending: false }).limit(1),
+        .order('weight_kg', { ascending: false }).limit(1000),
     ])
 
     const allSets = lastRes.data || []
@@ -150,10 +161,11 @@ export default function WorkoutLogger() {
       prevVolume = lastSets.reduce((sum, s) => sum + s.weight_kg * s.reps, 0)
     }
 
-    const prMax = prRes.data?.[0]?.weight_kg || 0
+    // If history couldn't load (offline) leave best undefined so we don't fake PRs.
+    const best = histRes.error ? undefined : bestOf(histRes.data)
 
     setBlocks(prev => prev.map(b => b.exercise.id === exercise.id
-      ? { ...b, lastSets, prevVolume, stuck: stuckInfo, prMax, sets: [mkSet(prefillW, prefillR)] }
+      ? { ...b, lastSets, prevVolume, stuck: stuckInfo, best, sets: [mkSet(prefillW, prefillR)] }
       : b
     ))
   }
@@ -162,27 +174,33 @@ export default function WorkoutLogger() {
     const block = blocks[bi]
     const set = block.sets[si]
     if (!set.reps || set.done) return
-    const workoutId = await getOrCreateWorkout()
+    const workoutId = getOrCreateWorkout()
     const weight = parseFloat(set.weight) || 0
-    const isPR = weight > 0 && weight > (block.prMax || 0)
-    await supabase.from('sets').insert({
-      user_id: user.id, workout_id: workoutId,
-      exercise_id: block.exercise.id,
-      set_number: si + 1, weight_kg: weight, reps: set.reps,
-    })
+    const isPR = isPersonalRecord(weight, set.reps, block.best)
+    const setId = set.id || uuid()
+    // Mark done immediately; the queue persists the write and retries until it lands.
     setBlocks(prev => prev.map((b, i) => i !== bi ? b : {
       ...b,
-      prMax: isPR ? weight : b.prMax,
-      sets: b.sets.map((s, j) => j !== si ? s : { ...s, done: true, pr: isPR }),
+      best: b.best ? withSet(b.best, weight, set.reps) : b.best,
+      sets: b.sets.map((s, j) => j !== si ? s : { ...s, id: setId, done: true, pr: isPR }),
     }))
-    setRest({ remaining: REST_TOTAL, total: REST_TOTAL })
+    enqueue({
+      table: 'sets', action: 'upsert', tag: workoutId,
+      values: {
+        id: setId, user_id: user.id, workout_id: workoutId,
+        exercise_id: block.exercise.id,
+        set_number: si + 1, weight_kg: weight, reps: set.reps,
+      },
+    })
+    const restSecs = block.rest || getRest(block.exercise.id)
+    setRest({ remaining: restSecs, total: restSecs })
     if (navigator.vibrate) navigator.vibrate(isPR ? [50, 30, 80] : 50)
 
     // Background notification so the user knows rest is up even if they switch apps.
     // Replaces any previous pending one (e.g. user logged two sets in quick succession).
     if (hasPermission()) {
       cancel(restNotifRef.current)
-      restNotifRef.current = await scheduleIn(REST_TOTAL, {
+      restNotifRef.current = await scheduleIn(restSecs, {
         id: REST_NOTIF_ID,
         title: 'Rest complete 💪',
         body: `Time for set ${si + 2} — ${block.exercise.name}`,
@@ -191,7 +209,7 @@ export default function WorkoutLogger() {
       // First log of the session: ask once. If they say no, we won't re-prompt.
       requestPermission().then(granted => {
         if (granted) {
-          scheduleIn(REST_TOTAL, {
+          scheduleIn(restSecs, {
             id: REST_NOTIF_ID,
             title: 'Rest complete 💪',
             body: `Time for set ${si + 2} — ${block.exercise.name}`,
@@ -219,7 +237,30 @@ export default function WorkoutLogger() {
     }))
   }
 
+  // Tap a logged set to un-log it (fat-finger fix). Removes it from the server too.
+  function undoSet(bi, si) {
+    const set = blocks[bi]?.sets[si]
+    if (!set?.done) return
+    if (set.id) enqueue({ table: 'sets', action: 'delete', tag: workoutIdRef.current, match: { id: set.id } })
+    setBlocks(prev => prev.map((b, i) => i !== bi ? b : {
+      ...b, sets: b.sets.map((s, j) => j !== si ? s : { ...s, id: undefined, done: false, pr: false }),
+    }))
+  }
+
+  function cycleRest(bi) {
+    setBlocks(prev => prev.map((b, i) => {
+      if (i !== bi) return b
+      const r = nextRest(b.rest || getRest(b.exercise.id))
+      setRestFor(b.exercise.id, r)
+      return { ...b, rest: r }
+    }))
+  }
+
   function removeBlock(bi) {
+    const block = blocks[bi]
+    for (const s of block?.sets || []) {
+      if (s.done && s.id) enqueue({ table: 'sets', action: 'delete', tag: workoutIdRef.current, match: { id: s.id } })
+    }
     setBlocks(prev => prev.filter((_, i) => i !== bi))
   }
 
@@ -248,9 +289,8 @@ export default function WorkoutLogger() {
     setFinishing(true)
     try {
       const duration = Math.floor((Date.now() - startRef.current) / 1000)
-      const wid = await getOrCreateWorkout()
-      const { error } = await supabase.from('workouts').update({ duration_seconds: duration }).eq('id', wid)
-      if (error) console.error('duration update failed:', error)
+      const wid = getOrCreateWorkout()
+      enqueue({ table: 'workouts', action: 'update', tag: wid, values: { duration_seconds: duration }, match: { id: wid } })
 
       const exerciseSummary = blocks.map(b => {
         const doneSets = b.sets.filter(s => s.done)
@@ -266,18 +306,21 @@ export default function WorkoutLogger() {
       const newPRs = blocks.flatMap(b => {
         const doneSets = b.sets.filter(s => s.pr)
         if (!doneSets.length) return []
-        const maxPR = Math.max(...doneSets.map(s => parseFloat(s.weight) || 0))
-        return [{ exerciseId: b.exercise.id, exerciseName: b.exercise.name, weight: maxPR }]
+        const top = doneSets.reduce((a, s) => (parseFloat(s.weight) || 0) >= (parseFloat(a.weight) || 0) ? s : a)
+        return [{ exerciseId: b.exercise.id, exerciseName: b.exercise.name, weight: parseFloat(top.weight) || 0, reps: top.reps }]
       })
 
       if (newPRs.length > 0) {
-        await supabase.from('personal_records').insert(
-          newPRs.map(pr => ({ user_id: user.id, exercise_id: pr.exerciseId, weight_kg: pr.weight }))
-        )
+        enqueue({
+          table: 'personal_records', action: 'upsert', tag: wid,
+          values: newPRs.map(pr => ({ id: uuid(), user_id: user.id, exercise_id: pr.exerciseId, weight_kg: pr.weight })),
+        })
       }
+      flush()
 
       const { data: settings } = await supabase.from('user_settings')
         .select('current_streak, total_workouts').eq('user_id', user.id).maybeSingle()
+        .then(r => r, () => ({ data: null }))
 
       const totalVolume = Math.round(exerciseSummary.reduce((s, e) => s + e.volume, 0))
       const totalSets = exerciseSummary.reduce((s, e) => s + e.doneSets, 0)
@@ -291,7 +334,7 @@ export default function WorkoutLogger() {
         musclesWorked,
         currentStreak: settings?.current_streak || 0,
         workoutNumber: (settings?.total_workouts || 0) + 1,
-        prExercise: newPRs[0] ? { name: newPRs[0].exerciseName, weight: newPRs[0].weight } : null,
+        prExercise: newPRs[0] ? { name: newPRs[0].exerciseName, weight: newPRs[0].weight, reps: newPRs[0].reps } : null,
         workoutId: wid,
         exerciseSummary,
       })
@@ -310,9 +353,12 @@ export default function WorkoutLogger() {
     cancel(restNotifRef.current)
     restNotifRef.current = null
     localStorage.removeItem(ACTIVE_KEY)
-    if (workoutIdRef.current) {
-      await supabase.from('sets').delete().eq('workout_id', workoutIdRef.current)
-      await supabase.from('workouts').delete().eq('id', workoutIdRef.current)
+    const wid = workoutIdRef.current
+    if (wid) {
+      // Anything not yet uploaded can simply be forgotten; the deletes clean up whatever did land.
+      dropTagged(wid)
+      enqueue({ table: 'sets', action: 'delete', match: { workout_id: wid } })
+      enqueue({ table: 'workouts', action: 'delete', match: { id: wid } })
     }
     navigate('/')
   }
@@ -338,7 +384,10 @@ export default function WorkoutLogger() {
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px 14px' }}>
         <div>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#22c55e', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 4 }}>● LIVE</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#22c55e', letterSpacing: '0.12em', textTransform: 'uppercase' }}>● LIVE</div>
+            <SyncBadge />
+          </div>
           <div style={{ fontSize: 26, fontWeight: 900, color: '#fff', letterSpacing: -0.8, lineHeight: 1 }}>Workout</div>
           <div style={{ fontSize: 20, color: '#4ade80', marginTop: 4, fontVariantNumeric: 'tabular-nums', fontWeight: 800, letterSpacing: -0.5, textShadow: '0 0 16px rgba(74,222,128,.5)' }}>
             {fmtTime(elapsed)}
@@ -375,6 +424,8 @@ export default function WorkoutLogger() {
             onAddSet={() => addSet(bi)}
             onLogSet={(si) => logSet(bi, si)}
             onAdjustSet={(si, field, delta) => adjustSet(bi, si, field, delta)}
+            onUndoSet={(si) => undoSet(bi, si)}
+            onCycleRest={() => cycleRest(bi)}
           />
         ))}
       </div>
@@ -396,7 +447,7 @@ export default function WorkoutLogger() {
         <div style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,.8)', display: 'flex', alignItems: 'flex-end' }}>
           <div style={{ width: '100%', maxWidth: 430, margin: '0 auto', background: '#141414', borderRadius: '20px 20px 0 0', padding: '28px 20px 48px' }}>
             <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', marginBottom: 8 }}>Discard workout?</div>
-            <div style={{ fontSize: 14, color: '#555', marginBottom: 24 }}>All logged sets will be deleted.</div>
+            <div style={{ fontSize: 14, color: '#888', marginBottom: 24 }}>All logged sets will be deleted.</div>
             <div style={{ display: 'flex', gap: 10 }}>
               <button onClick={() => setDiscardConfirm(false)} style={{ flex: 1, padding: 15, borderRadius: 14, fontSize: 15, fontWeight: 600, background: '#1e1e1e', color: '#888', border: '1px solid #2a2a2a', minHeight: 52 }}>
                 Cancel
