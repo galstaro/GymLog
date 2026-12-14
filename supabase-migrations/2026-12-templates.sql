@@ -18,3 +18,6 @@ create index if not exists idx_templates_user on public.workout_templates(user_i
 -- Sets are now written with client-generated ids and upsert (offline sync).
 -- Nothing to change in the table, but upsert needs UPDATE permission, which the
 -- existing "for all" policy already grants.
+
+-- Logged-out visitors don't need the account-deletion RPC (it already rejects them).
+revoke execute on function public.delete_account() from anon;

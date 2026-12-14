@@ -114,6 +114,7 @@ begin
 end;
 $$;
 revoke all on function public.delete_account() from public;
+revoke execute on function public.delete_account() from anon;
 grant execute on function public.delete_account() to authenticated;
 
 -- Workout templates (added Dec 2026 — see supabase-migrations/2026-12-templates.sql)
