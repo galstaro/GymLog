@@ -22,7 +22,10 @@ export default function StreakCard({ streakStatus, longestStreak, onRequestNotif
 
   return (
     <div style={{ margin: '0 16px 14px' }}>
-      <button
+      <div
+        role="button"
+        tabIndex={0}
+        onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && navigate('/milestones')}
         onClick={() => navigate('/milestones')}
         style={{
           width: '100%', textAlign: 'left',
@@ -93,7 +96,7 @@ export default function StreakCard({ streakStatus, longestStreak, onRequestNotif
             <path d="M6 3l5 5-5 5" stroke="var(--hint)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </div>
-      </button>
+      </div>
     </div>
   )
 }
