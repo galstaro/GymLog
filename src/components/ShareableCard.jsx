@@ -17,7 +17,7 @@ function capitalize(s) {
  *   stats     { duration, totalSets, musclesWorked: string[] }
  *   displayVolume  number  (the animated counter value passed from parent)
  */
-const ShareableCard = forwardRef(function ShareableCard({ heroStat, stats, displayVolume }, ref) {
+const ShareableCard = forwardRef(function ShareableCard({ heroStat, stats, displayVolume, unit = 'kg' }, ref) {
   const muscles = (stats.musclesWorked || []).slice(0, 3).map(capitalize).join(' · ') || 'Mixed'
 
   // The displayed hero number — use animated displayVolume for volume type
@@ -71,7 +71,7 @@ const ShareableCard = forwardRef(function ShareableCard({ heroStat, stats, displ
           textShadow: '0 0 40px rgba(74,222,128,0.15)',
         }}>
           {heroStat.type === 'volume' ? (
-            <>{heroNumber} <span style={{ fontSize: 26, fontWeight: 700, color: '#888' }}>kg</span></>
+            <>{heroNumber} <span style={{ fontSize: 26, fontWeight: 700, color: '#888' }}>{unit}</span></>
           ) : (
             heroNumber
           )}

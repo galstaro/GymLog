@@ -1,19 +1,21 @@
 import { useState, useEffect, useRef } from 'react'
 import { toPng } from 'html-to-image'
 import ShareableCard from './ShareableCard.jsx'
+import { getUnit, toDisplay, fmtWeight } from '../lib/units.js'
 
-function buildHeroStat(shareData) {
-  const { totalVolume, prExercise, currentStreak, workoutNumber } = shareData
+function buildHeroStat(shareData, unit) {
+  const { prExercise, currentStreak, workoutNumber } = shareData
+  const totalVolume = Math.round(toDisplay(shareData.totalVolume, unit))
 
   if (prExercise) {
     return {
       type: 'pr',
-      displayValue: prExercise.weight > 0 ? `${prExercise.weight}kg${prExercise.reps > 1 ? ` × ${prExercise.reps}` : ''}` : `${prExercise.reps} reps`,
+      displayValue: prExercise.weight > 0 ? `${fmtWeight(prExercise.weight, unit).replace(' ', '')}${prExercise.reps > 1 ? ` × ${prExercise.reps}` : ''}` : `${prExercise.reps} reps`,
       label: prExercise.name,
       subLabel: 'New Record 🏆',
     }
   }
-  if (totalVolume >= 1000) {
+  if (totalVolume >= (unit === 'lb' ? 2000 : 1000)) {
     return {
       type: 'volume',
       displayValue: totalVolume.toLocaleString(),
@@ -33,11 +35,12 @@ export default function WorkoutShareModal({ shareData, onContinue }) {
   const cardRef = useRef(null)
   const [displayVolume, setDisplayVolume] = useState(0)
   const [sharing, setSharing] = useState(false)
-  const heroStat = buildHeroStat(shareData)
+  const unit = getUnit()
+  const heroStat = buildHeroStat(shareData, unit)
 
   // Count-up animation over 1.5s
   useEffect(() => {
-    const target = shareData.totalVolume
+    const target = Math.round(toDisplay(shareData.totalVolume, unit))
     if (!target) return
     const duration = 1500
     const start = Date.now()
@@ -50,7 +53,7 @@ export default function WorkoutShareModal({ shareData, onContinue }) {
       if (progress < 1) requestAnimationFrame(tick)
     }
     requestAnimationFrame(tick)
-  }, [shareData.totalVolume])
+  }, [shareData.totalVolume, unit])
 
   async function handleShare() {
     if (!cardRef.current) return
@@ -106,6 +109,7 @@ export default function WorkoutShareModal({ shareData, onContinue }) {
           <ShareableCard
             ref={cardRef}
             heroStat={heroStat}
+            unit={unit}
             stats={{
               duration: shareData.duration,
               totalSets: shareData.totalSets,
@@ -123,15 +127,15 @@ export default function WorkoutShareModal({ shareData, onContinue }) {
           disabled={sharing}
           style={{
             width: '100%', height: 52, borderRadius: 16,
-            fontSize: 16, fontWeight: 900, color: '#000',
-            background: sharing ? '#1e1e1e' : '#4ade80',
+            fontSize: 16, fontWeight: 900, color: 'var(--green-ink)',
+            background: sharing ? 'var(--surface2)' : 'var(--green)',
             letterSpacing: -0.3,
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
             transition: 'background .15s',
           }}
         >
           {sharing ? (
-            <div style={{ width: 18, height: 18, border: '2px solid #555', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
+            <div style={{ width: 18, height: 18, border: '2px solid var(--text-3)', borderTopColor: 'var(--text)', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
           ) : (
             <>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -144,7 +148,7 @@ export default function WorkoutShareModal({ shareData, onContinue }) {
 
         <button
           onClick={onContinue}
-          style={{ fontSize: 13, color: '#444', background: 'none', padding: '6px 0' }}
+          style={{ fontSize: 13, color: 'var(--text-3)', background: 'none', padding: '6px 0' }}
         >
           Skip
         </button>

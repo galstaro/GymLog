@@ -31,3 +31,10 @@ export function checkNewMilestones(stats, unlockedIds) {
     return false
   })
 }
+
+/** Locked-milestone hint in the user's unit ("10,000 kg lifted" / "22,046 lb lifted"). */
+export function milestoneLabel(m, unit = 'kg') {
+  if (m.type !== 'volume_kg') return m.statLabel
+  const n = unit === 'lb' ? Math.round(m.threshold * 2.20462262) : m.threshold
+  return `${n.toLocaleString()} ${unit} lifted`
+}

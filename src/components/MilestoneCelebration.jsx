@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { milestoneLabel } from '../lib/milestones.js'
+import { getUnit } from '../lib/units.js'
 
 const COLORS = ['#4ade80', '#ffffff', '#facc15', '#4ade80', '#facc15', '#ffffff']
 
@@ -66,15 +68,14 @@ export default function MilestoneCelebration({ milestone, totalCount, onDismiss 
 
         {/* Label */}
         <div style={{
-          fontSize: 11, fontWeight: 700, color: '#4ade80',
-          letterSpacing: '0.16em', textTransform: 'uppercase', marginBottom: 10,
+          fontSize: 11, fontWeight: 700, color: 'var(--green)', marginBottom: 10,
         }}>
           Milestone Unlocked
         </div>
 
         {/* Title */}
         <div style={{
-          fontSize: 38, fontWeight: 900, color: '#fff',
+          fontSize: 38, fontWeight: 900, color: 'var(--text)',
           letterSpacing: -1.4, textAlign: 'center', lineHeight: 1.1, marginBottom: 14,
         }}>
           {milestone.title}
@@ -84,7 +85,7 @@ export default function MilestoneCelebration({ milestone, totalCount, onDismiss 
         <div style={{
           fontSize: 15, color: 'var(--muted)', textAlign: 'center', marginBottom: 52,
         }}>
-          {milestone.statLabel}
+          {milestoneLabel(milestone, getUnit())}
         </div>
 
         {/* CTA */}
@@ -92,9 +93,9 @@ export default function MilestoneCelebration({ milestone, totalCount, onDismiss 
           onClick={onDismiss}
           style={{
             width: '100%', maxWidth: 320, padding: '17px 0', borderRadius: 16,
-            fontSize: 17, fontWeight: 900, color: '#000',
-            background: 'linear-gradient(135deg, #22c55e, #4ade80)',
-            boxShadow: '0 0 36px rgba(74,222,128,.45)',
+            fontSize: 17, fontWeight: 900, color: 'var(--green-ink)',
+            background: 'var(--green)',
+            boxShadow: 'none',
             letterSpacing: -0.3,
           }}
         >

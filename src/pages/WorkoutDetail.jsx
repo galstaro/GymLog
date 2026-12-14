@@ -6,6 +6,8 @@ import BottomNav from '../components/BottomNav.jsx'
 import ExercisePicker from '../components/ExercisePicker.jsx'
 import { getMondayStr } from '../lib/streaks.js'
 import { saveTemplate, hasActiveWorkout } from '../lib/templates.js'
+import { useUnit } from '../hooks/useUnit.js'
+import { fmtWeight, fmtVolume } from '../lib/units.js'
 
 async function recomputeStreak(userId, weeklyGoal) {
   const { data: workouts } = await supabase
@@ -63,6 +65,7 @@ function fmtDuration(secs) {
 export default function WorkoutDetail() {
   const { id } = useParams()
   const { user } = useAuth()
+  const unit = useUnit()
   const navigate = useNavigate()
   const [workout, setWorkout] = useState(null)
   const [blocks, setBlocks] = useState([])
@@ -161,7 +164,7 @@ export default function WorkoutDetail() {
 
   if (loading) return (
     <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
-      <div style={{ width: 24, height: 24, border: '2px solid #1e1e1e', borderTopColor: '#22c55e', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
+      <div style={{ width: 24, height: 24, border: '2px solid var(--line)', borderTopColor: 'var(--green)', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
     </div>
   )
 
@@ -178,30 +181,30 @@ export default function WorkoutDetail() {
       {/* Top bar */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 16px 12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button onClick={() => navigate(-1)} style={{ width: 36, height: 36, borderRadius: '50%', background: '#1a1a1a', border: '1px solid #1e1e1e', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <button onClick={() => navigate(-1)} style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--surface2)', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
               <path d="M10 3L5 8l5 5" stroke="#999" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div style={{ fontSize: 17, fontWeight: 500, color: '#fff' }}>Workout</div>
+              <div style={{ fontSize: 17, fontWeight: 500, color: 'var(--text)' }}>Workout</div>
               {isFullBody && (
                 <span style={{
-                  fontSize: 10, fontWeight: 700, color: '#4ade80',
+                  fontSize: 10, fontWeight: 700, color: 'var(--green)',
                   background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.25)',
-                  borderRadius: 6, padding: '2px 7px', letterSpacing: '0.05em', textTransform: 'uppercase',
+                  borderRadius: 6, padding: '2px 7px',
                 }}>Full Body</span>
               )}
             </div>
-            <div style={{ fontSize: 12, color: '#555', marginTop: 1 }}>{dateStr}</div>
+            <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 1 }}>{dateStr}</div>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {editMode ? (
             <button
               onClick={() => { setEditMode(false); setEditingBlock(null) }}
-              style={{ padding: '8px 16px', borderRadius: 10, fontSize: 13, fontWeight: 700, color: '#000', background: 'linear-gradient(135deg,#22c55e,#4ade80)', minHeight: 36, boxShadow: '0 0 12px rgba(34,197,94,.35)' }}
+              style={{ padding: '8px 16px', borderRadius: 10, fontSize: 13, fontWeight: 700, color: 'var(--green-ink)', background: 'var(--green)', minHeight: 36, boxShadow: 'none' }}
             >
               {saving ? 'Saving…' : 'Done'}
             </button>
@@ -209,11 +212,11 @@ export default function WorkoutDetail() {
             <>
               <button
                 onClick={() => setEditMode(true)}
-                style={{ padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 600, color: '#4ade80', border: '1px solid rgba(74,222,128,.2)', background: 'rgba(74,222,128,.08)', minHeight: 36 }}
+                style={{ padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 600, color: 'var(--green)', border: '1px solid rgba(74,222,128,.2)', background: 'rgba(74,222,128,.08)', minHeight: 36 }}
               >
                 Edit
               </button>
-              <button onClick={() => setDeleteConfirm(true)} style={{ padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 600, color: '#ff4444', border: '1px solid rgba(255,68,68,.2)', background: 'rgba(255,68,68,.08)', minHeight: 36 }}>
+              <button onClick={() => setDeleteConfirm(true)} style={{ padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 600, color: 'var(--red)', border: '1px solid rgba(255,68,68,.2)', background: 'rgba(255,68,68,.08)', minHeight: 36 }}>
                 Delete
               </button>
             </>
@@ -226,11 +229,11 @@ export default function WorkoutDetail() {
         {[
           { label: 'Exercises', value: blocks.length },
           { label: 'Duration', value: workout?.duration_seconds ? fmtDuration(workout.duration_seconds) : '—' },
-          { label: 'Volume', value: `${Math.round(totalVolume).toLocaleString()} kg` },
+          { label: 'Volume', value: fmtVolume(totalVolume, unit) },
         ].map(s => (
-          <div key={s.label} style={{ background: '#111', borderRadius: 12, border: '1px solid #1e1e1e', padding: '10px 12px' }}>
-            <div style={{ fontSize: 15, fontWeight: 500, color: '#fff' }}>{s.value}</div>
-            <div style={{ fontSize: 11, color: '#444', marginTop: 2 }}>{s.label}</div>
+          <div key={s.label} style={{ background: 'var(--surface)', borderRadius: 12, border: '1px solid var(--line)', padding: '10px 12px' }}>
+            <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)' }}>{s.value}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>{s.label}</div>
           </div>
         ))}
       </div>
@@ -239,10 +242,10 @@ export default function WorkoutDetail() {
       {!editMode && exerciseIds.length > 0 && (
         <div style={{ margin: '0 16px 20px' }}>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={repeatWorkout} style={{ flex: 1, minHeight: 46, borderRadius: 12, fontSize: 14, fontWeight: 800, color: '#000', background: 'linear-gradient(135deg,#22c55e,#4ade80)' }}>
+            <button onClick={repeatWorkout} style={{ flex: 1, minHeight: 46, borderRadius: 12, fontSize: 14, fontWeight: 800, color: 'var(--green-ink)', background: 'var(--green)' }}>
               ↻ Repeat workout
             </button>
-            <button onClick={() => { setTemplateMsg(''); setTemplateName(templateName === null ? '' : null) }} style={{ flex: 1, minHeight: 46, borderRadius: 12, fontSize: 14, fontWeight: 700, color: '#4ade80', border: '1px solid rgba(74,222,128,.25)', background: 'rgba(74,222,128,.06)' }}>
+            <button onClick={() => { setTemplateMsg(''); setTemplateName(templateName === null ? '' : null) }} style={{ flex: 1, minHeight: 46, borderRadius: 12, fontSize: 14, fontWeight: 700, color: 'var(--green)', border: '1px solid rgba(74,222,128,.25)', background: 'rgba(74,222,128,.06)' }}>
               ☆ Save as template
             </button>
           </div>
@@ -253,21 +256,21 @@ export default function WorkoutDetail() {
                 onChange={e => setTemplateName(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && submitTemplate()}
                 placeholder="Template name, e.g. Push day"
-                style={{ flex: 1, minHeight: 44, borderRadius: 12, padding: '0 14px', background: '#111', border: '1px solid #2a2a2a', color: '#fff', fontSize: 16 }}
+                style={{ flex: 1, minHeight: 44, borderRadius: 12, padding: '0 14px', background: 'var(--surface)', border: '1px solid var(--line)', color: 'var(--text)', fontSize: 16 }}
               />
-              <button onClick={submitTemplate} disabled={!templateName.trim()} style={{ minHeight: 44, padding: '0 16px', borderRadius: 12, fontSize: 14, fontWeight: 800, background: '#22c55e', color: '#000', opacity: templateName.trim() ? 1 : 0.4 }}>
+              <button onClick={submitTemplate} disabled={!templateName.trim()} style={{ minHeight: 44, padding: '0 16px', borderRadius: 12, fontSize: 14, fontWeight: 800, background: 'var(--green)', color: 'var(--green-ink)', opacity: templateName.trim() ? 1 : 0.4 }}>
                 Save
               </button>
             </div>
           )}
-          {templateMsg && <div style={{ fontSize: 12, color: '#888', marginTop: 8 }}>{templateMsg}</div>}
+          {templateMsg && <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 8 }}>{templateMsg}</div>}
         </div>
       )}
 
       {/* Exercise blocks */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, margin: '0 16px' }}>
         {blocks.map((block, bi) => (
-          <div key={bi} style={{ background: '#111', borderRadius: 14, border: '1px solid #1e1e1e', overflow: 'hidden' }}>
+          <div key={bi} style={{ background: 'var(--surface)', borderRadius: 14, border: '1px solid var(--line)', overflow: 'hidden' }}>
             <div style={{ padding: '11px 14px 8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                 {editMode ? (
@@ -275,7 +278,7 @@ export default function WorkoutDetail() {
                     onClick={() => setEditingBlock(bi)}
                     style={{ display: 'flex', alignItems: 'center', gap: 7, flex: 1, minWidth: 0, textAlign: 'left' }}
                   >
-                    <span style={{ fontSize: 14, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {block.exercise?.name}
                     </span>
                     <svg width="13" height="13" viewBox="0 0 13 13" fill="none" style={{ flexShrink: 0 }}>
@@ -283,30 +286,30 @@ export default function WorkoutDetail() {
                     </svg>
                   </button>
                 ) : (
-                  <button onClick={() => navigate(`/exercise/${block.sets[0].exercise_id}`)} style={{ fontSize: 14, fontWeight: 500, color: '#fff', textAlign: 'left' }}>
+                  <button onClick={() => navigate(`/exercise/${block.sets[0].exercise_id}`)} style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)', textAlign: 'left' }}>
                     {block.exercise?.name}
                   </button>
                 )}
               </div>
-              <span style={{ fontSize: 10, color: '#444', textTransform: 'uppercase', letterSpacing: '.06em', background: '#1a1a1a', padding: '2px 7px', borderRadius: 6, flexShrink: 0 }}>
+              <span style={{ fontSize: 10, color: 'var(--text-3)', letterSpacing: '.06em', background: 'var(--surface2)', padding: '2px 7px', borderRadius: 6, flexShrink: 0 }}>
                 {block.exercise?.muscle_group}
               </span>
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
-                  {['Set', 'kg', 'Reps', 'Volume'].map((h, i) => (
-                    <th key={i} style={{ padding: '4px 14px', fontSize: 10, color: '#333', textTransform: 'uppercase', letterSpacing: '.06em', fontWeight: 500, textAlign: 'left' }}>{h}</th>
+                  {['Set', unit, 'Reps', 'Volume'].map((h, i) => (
+                    <th key={i} style={{ padding: '4px 14px', fontSize: 10, color: 'var(--text-3)', letterSpacing: '.06em', fontWeight: 500, textAlign: 'left' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {block.sets.map((s, si) => (
-                  <tr key={si} style={{ borderTop: '1px solid #1a1a1a' }}>
-                    <td style={{ padding: '8px 14px', fontSize: 13, color: '#444' }}>{si + 1}</td>
-                    <td style={{ padding: '8px 14px', fontSize: 13, fontWeight: 500, color: '#ddd' }}>{s.weight_kg}</td>
-                    <td style={{ padding: '8px 14px', fontSize: 13, color: '#22c55e' }}>{s.reps}</td>
-                    <td style={{ padding: '8px 14px', fontSize: 13, color: '#555' }}>{Math.round(s.weight_kg * s.reps)} kg</td>
+                  <tr key={si} style={{ borderTop: '1px solid var(--line)' }}>
+                    <td style={{ padding: '8px 14px', fontSize: 13, color: 'var(--text-3)' }}>{si + 1}</td>
+                    <td style={{ padding: '8px 14px', fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>{fmtWeight(s.weight_kg, unit, { withUnit: false })}</td>
+                    <td style={{ padding: '8px 14px', fontSize: 13, color: 'var(--green)' }}>{s.reps}</td>
+                    <td style={{ padding: '8px 14px', fontSize: 13, color: 'var(--text-3)' }}>{fmtVolume(s.weight_kg * s.reps, unit)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -318,14 +321,14 @@ export default function WorkoutDetail() {
       {/* Delete confirmation sheet */}
       {deleteConfirm && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,.8)', display: 'flex', alignItems: 'flex-end' }}>
-          <div style={{ width: '100%', maxWidth: 430, margin: '0 auto', background: '#141414', borderRadius: '20px 20px 0 0', padding: '28px 20px 48px' }}>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', marginBottom: 8 }}>Delete workout?</div>
-            <div style={{ fontSize: 14, color: '#555', marginBottom: 24 }}>This will permanently delete the workout and all its sets.</div>
+          <div style={{ width: '100%', maxWidth: 430, margin: '0 auto', background: 'var(--surface)', borderRadius: '20px 20px 0 0', padding: '28px 20px 48px' }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>Delete workout?</div>
+            <div style={{ fontSize: 14, color: 'var(--text-3)', marginBottom: 24 }}>This will permanently delete the workout and all its sets.</div>
             <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setDeleteConfirm(false)} disabled={deleting} style={{ flex: 1, padding: 15, borderRadius: 14, fontSize: 15, fontWeight: 600, background: '#1e1e1e', color: '#888', border: '1px solid #2a2a2a', minHeight: 52 }}>
+              <button onClick={() => setDeleteConfirm(false)} disabled={deleting} style={{ flex: 1, padding: 15, borderRadius: 14, fontSize: 15, fontWeight: 600, background: 'var(--surface2)', color: 'var(--text-2)', border: '1px solid var(--line)', minHeight: 52 }}>
                 Cancel
               </button>
-              <button onClick={deleteWorkout} disabled={deleting} style={{ flex: 1, padding: 15, borderRadius: 14, fontSize: 15, fontWeight: 700, background: 'rgba(255,68,68,.12)', color: '#ff4444', border: '1px solid rgba(255,68,68,.2)', minHeight: 52, opacity: deleting ? 0.6 : 1 }}>
+              <button onClick={deleteWorkout} disabled={deleting} style={{ flex: 1, padding: 15, borderRadius: 14, fontSize: 15, fontWeight: 700, background: 'rgba(255,68,68,.12)', color: 'var(--red)', border: '1px solid rgba(255,68,68,.2)', minHeight: 52, opacity: deleting ? 0.6 : 1 }}>
                 {deleting ? 'Deleting…' : 'Delete'}
               </button>
             </div>

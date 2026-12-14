@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth.jsx'
-import { MILESTONES } from '../lib/milestones.js'
+import { MILESTONES, milestoneLabel } from '../lib/milestones.js'
 import BottomNav from '../components/BottomNav.jsx'
+import { useUnit } from '../hooks/useUnit.js'
+import { fmtVolume as fmtVol } from '../lib/units.js'
 
 const GROUPS = [
   { label: 'Workouts', type: 'workout_count' },
@@ -15,14 +17,10 @@ function fmtDate(iso) {
   return new Date(iso).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-function fmtVolume(v) {
-  if (v >= 1000000) return `${(v / 1000000).toFixed(2)}M`
-  if (v >= 1000) return `${Math.round(v / 1000)}k`
-  return Math.round(v).toString()
-}
 
 export default function MilestonesPage() {
   const { user } = useAuth()
+  const unit = useUnit()
   const navigate = useNavigate()
   const [unlocked, setUnlocked] = useState(null) // Map<milestone_id, unlocked_at>
   const [settings, setSettings] = useState(null)
@@ -58,7 +56,7 @@ export default function MilestonesPage() {
           </svg>
         </button>
         <div>
-          <div style={{ fontSize: 20, fontWeight: 900, color: '#fff', letterSpacing: -0.5 }}>Milestones</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--text)', letterSpacing: -0.5 }}>Milestones</div>
           <div style={{ fontSize: 12, color: 'var(--hint)', marginTop: 1 }}>
             {unlocked === null ? '…' : `${unlockedCount} / ${MILESTONES.length} unlocked`}
           </div>
@@ -71,11 +69,11 @@ export default function MilestonesPage() {
           {[
             { label: 'Workouts', value: settings.total_workouts ?? 0 },
             { label: 'Best streak', value: `${settings.longest_streak ?? 0}w` },
-            { label: 'Volume lifted', value: `${fmtVolume(settings.total_volume_kg ?? 0)} kg` },
+            { label: 'Volume lifted', value: fmtVol(settings.total_volume_kg ?? 0, unit) },
           ].map(s => (
             <div key={s.label} style={{ background: 'var(--surface)', borderRadius: 14, border: '1px solid var(--border)', padding: '12px 10px', textAlign: 'center' }}>
-              <div style={{ fontSize: 20, fontWeight: 900, color: '#fff', letterSpacing: -0.5, lineHeight: 1 }}>{s.value}</div>
-              <div style={{ fontSize: 10, color: 'var(--hint)', marginTop: 4, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{s.label}</div>
+              <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--text)', letterSpacing: -0.5, lineHeight: 1 }}>{s.value}</div>
+              <div style={{ fontSize: 10, color: 'var(--hint)', marginTop: 4, fontWeight: 600 }}>{s.label}</div>
             </div>
           ))}
         </div>
@@ -87,7 +85,7 @@ export default function MilestonesPage() {
         return (
           <div key={group.type} style={{ marginBottom: 24 }}>
             {/* Section header */}
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--hint)', letterSpacing: '0.12em', textTransform: 'uppercase', margin: '0 16px 10px', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--hint)', margin: '0 16px 10px', display: 'flex', alignItems: 'center', gap: 8 }}>
               <span>{group.label}</span>
               <div style={{ flex: 1, height: 1, background: 'var(--border-s)' }} />
             </div>
@@ -106,7 +104,7 @@ export default function MilestonesPage() {
                     padding: '18px 14px',
                     opacity: isUnlocked ? 1 : 0.6,
                     display: 'flex', flexDirection: 'column', gap: 8,
-                    boxShadow: isUnlocked ? '0 0 16px rgba(74,222,128,.06)' : 'none',
+                    boxShadow: isUnlocked ? 'none' : 'none',
                   }}>
                     {/* Icon */}
                     <div style={{ fontSize: 32, lineHeight: 1 }}>
@@ -114,13 +112,13 @@ export default function MilestonesPage() {
                     </div>
 
                     {/* Title */}
-                    <div style={{ fontSize: 14, fontWeight: 800, color: isUnlocked ? '#fff' : 'var(--hint)', lineHeight: 1.2 }}>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: isUnlocked ? 'var(--text)' : 'var(--hint)', lineHeight: 1.2 }}>
                       {m.title}
                     </div>
 
                     {/* Sub-line */}
-                    <div style={{ fontSize: 11, color: isUnlocked ? '#4ade80' : 'var(--disabled)', fontWeight: 500, lineHeight: 1.3 }}>
-                      {isUnlocked ? fmtDate(unlockedAt) : m.statLabel}
+                    <div style={{ fontSize: 11, color: isUnlocked ? 'var(--green)' : 'var(--disabled)', fontWeight: 500, lineHeight: 1.3 }}>
+                      {isUnlocked ? fmtDate(unlockedAt) : milestoneLabel(m, unit)}
                     </div>
                   </div>
                 )

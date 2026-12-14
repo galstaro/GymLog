@@ -2,10 +2,11 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { enqueue, dropTagged, flush, uuid } from '../lib/syncQueue.js'
-import { bestOf, isPersonalRecord, withSet, getRest, setRestFor, nextRest } from '../lib/strength.js'
+import { bestOf, isPersonalRecord, withSet, getRest, setRestFor } from '../lib/strength.js'
+import { useUnit } from '../hooks/useUnit.js'
 import SyncBadge from '../components/SyncBadge.jsx'
 import { useAuth } from '../hooks/useAuth.jsx'
-import { fmtTime, adjustValue, getLocalDateStr } from '../lib/workoutHelpers.js'
+import { fmtTime, getLocalDateStr } from '../lib/workoutHelpers.js'
 import { scheduleIn, cancel, requestPermission, hasPermission } from '../lib/notifications.js'
 import ExercisePicker from '../components/ExercisePicker.jsx'
 import BottomNav from '../components/BottomNav.jsx'
@@ -23,6 +24,7 @@ export default function WorkoutLogger() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const unit = useUnit()
   const [blocks, setBlocks] = useState([])
   const [rest, setRest] = useState(null)
   const [elapsed, setElapsed] = useState(0)
@@ -202,7 +204,7 @@ export default function WorkoutLogger() {
       cancel(restNotifRef.current)
       restNotifRef.current = await scheduleIn(restSecs, {
         id: REST_NOTIF_ID,
-        title: 'Rest complete 💪',
+        title: 'Rest complete',
         body: `Time for set ${si + 2} — ${block.exercise.name}`,
       })
     } else {
@@ -211,7 +213,7 @@ export default function WorkoutLogger() {
         if (granted) {
           scheduleIn(restSecs, {
             id: REST_NOTIF_ID,
-            title: 'Rest complete 💪',
+            title: 'Rest complete',
             body: `Time for set ${si + 2} — ${block.exercise.name}`,
           }).then(h => { restNotifRef.current = h })
         }
@@ -227,14 +229,34 @@ export default function WorkoutLogger() {
     }))
   }
 
-  function adjustSet(bi, si, field, delta) {
+  function changeSet(bi, si, field, value) {
     setBlocks(prev => prev.map((b, i) => i !== bi ? b : {
       ...b, sets: b.sets.map((s, j) => {
         if (j !== si || s.done) return s
-        if (field === 'weight') return { ...s, weight: adjustValue(s.weight, delta) }
-        return { ...s, reps: Math.max(0, Math.round(s.reps + delta)) }
-      })
+        if (field === 'weight') return { ...s, weight: Math.max(0, Number(value) || 0) }
+        return { ...s, reps: Math.max(0, Math.round(Number(value) || 0)) }
+      }),
     }))
+  }
+
+  // Rest timer controls. The background notification follows the new end time.
+  function adjustRest(delta) {
+    setRest(r => {
+      if (!r) return r
+      const remaining = Math.max(1, r.remaining + delta)
+      if (hasPermission()) {
+        cancel(restNotifRef.current)
+        scheduleIn(remaining, { id: REST_NOTIF_ID, title: 'Rest complete', body: 'Time for your next set' })
+          .then(h => { restNotifRef.current = h })
+      }
+      return { remaining, total: Math.max(r.total, remaining) }
+    })
+  }
+
+  function skipRest() {
+    cancel(restNotifRef.current)
+    restNotifRef.current = null
+    setRest(null)
   }
 
   // Tap a logged set to un-log it (fat-finger fix). Removes it from the server too.
@@ -247,12 +269,11 @@ export default function WorkoutLogger() {
     }))
   }
 
-  function cycleRest(bi) {
+  function setBlockRest(bi, seconds) {
     setBlocks(prev => prev.map((b, i) => {
       if (i !== bi) return b
-      const r = nextRest(b.rest || getRest(b.exercise.id))
-      setRestFor(b.exercise.id, r)
-      return { ...b, rest: r }
+      setRestFor(b.exercise.id, seconds)
+      return { ...b, rest: seconds }
     }))
   }
 
@@ -365,96 +386,108 @@ export default function WorkoutLogger() {
 
   const existingIds = blocks.map(b => b.exercise.id)
   const canFinish = blocks.length > 0 && !finishing
+  const doneCount = blocks.reduce((n, b) => n + b.sets.filter(x => x.done).length, 0)
 
   return (
-    <div style={{ flex: 1, background: 'var(--bg)', paddingBottom: 'var(--page-pb)' }}>
+    <div style={{ flex: 1, background: 'var(--bg)', paddingBottom: rest ? 'calc(var(--page-pb) + 84px)' : 'var(--page-pb)' }}>
 
-      {/* Rest timer strip */}
-      {rest && (
-        <div style={{ position: 'sticky', top: 'var(--inset-top)', zIndex: 60 }}>
-          <div style={{ height: 5, background: 'var(--border-s)' }}>
-            <div style={{ height: '100%', background: 'linear-gradient(90deg, #22c55e, #4ade80)', width: `${(rest.remaining / rest.total) * 100}%`, transition: 'width 1s linear', boxShadow: '0 0 12px rgba(34,197,94,.7)' }} />
-          </div>
-          <div style={{ position: 'absolute', top: 8, right: 16, fontSize: 12, color: '#4ade80', fontWeight: 800, letterSpacing: '0.05em' }}>
-            REST {rest.remaining}s
-          </div>
-        </div>
-      )}
-
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px 14px' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#22c55e', letterSpacing: '0.12em', textTransform: 'uppercase' }}>● LIVE</div>
+      {/* Sticky header: elapsed time + finish */}
+      <header style={{
+        position: 'sticky', top: 0, zIndex: 40,
+        padding: 'calc(var(--inset-top) + 10px) 16px 12px', marginTop: 'calc(-1 * var(--inset-top))',
+        background: 'rgba(13,16,15,.88)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
+        borderBottom: '1px solid var(--line-soft)',
+        display: 'flex', alignItems: 'center', gap: 12,
+      }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--green)' }} aria-hidden="true" />
+            <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-2)' }}>
+              {doneCount ? `${doneCount} set${doneCount > 1 ? 's' : ''} done` : 'Workout in progress'}
+            </span>
             <SyncBadge />
           </div>
-          <div style={{ fontSize: 26, fontWeight: 900, color: '#fff', letterSpacing: -0.8, lineHeight: 1 }}>Workout</div>
-          <div style={{ fontSize: 20, color: '#4ade80', marginTop: 4, fontVariantNumeric: 'tabular-nums', fontWeight: 800, letterSpacing: -0.5, textShadow: '0 0 16px rgba(74,222,128,.5)' }}>
+          <div className="num" aria-label="Elapsed time" style={{ fontSize: 34, fontWeight: 700, lineHeight: 1.05, color: 'var(--text)' }}>
             {fmtTime(elapsed)}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={() => setDiscardConfirm(true)} style={{
-            padding: '10px 16px', minHeight: 46, borderRadius: 14, fontSize: 14, fontWeight: 600,
-            color: 'var(--hint)', border: '1px solid var(--border)', background: 'transparent',
-          }}>
-            Discard
-          </button>
-          <button onClick={finish} disabled={!canFinish} style={{
-            padding: '10px 20px', minHeight: 46, borderRadius: 14, fontSize: 14, fontWeight: 800,
-            background: canFinish ? 'linear-gradient(135deg, #22c55e, #4ade80)' : 'var(--surface)',
-            color: canFinish ? '#000' : 'var(--disabled)',
-            boxShadow: canFinish ? '0 0 20px rgba(34,197,94,.4)' : 'none',
-            letterSpacing: -0.2,
-          }}>
-            {finishing ? '…' : 'Finish'}
-          </button>
-        </div>
-      </div>
+        <button onClick={finish} disabled={!canFinish} className="btn btn-primary" style={{ minWidth: 96 }}>
+          {finishing ? 'Saving…' : 'Finish'}
+        </button>
+      </header>
 
-      {/* Exercise blocks */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '0 16px' }}>
+      {/* Exercises */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '14px 12px 0' }}>
         {blocks.map((block, bi) => (
           <ExerciseBlock
             key={block.exercise.id}
             block={block}
-            blockIndex={bi}
-            /* onSwap={() => setSwapBlock(bi)} */
+            unit={unit}
             onRemove={() => removeBlock(bi)}
             onAddSet={() => addSet(bi)}
             onLogSet={(si) => logSet(bi, si)}
-            onAdjustSet={(si, field, delta) => adjustSet(bi, si, field, delta)}
+            onChangeSet={(si, field, v) => changeSet(bi, si, field, v)}
             onUndoSet={(si) => undoSet(bi, si)}
-            onCycleRest={() => cycleRest(bi)}
+            onSetRest={(r) => setBlockRest(bi, r)}
           />
         ))}
       </div>
 
-      {/* Add exercise button */}
-      <div style={{ margin: blocks.length > 0 ? '12px 16px 0' : '4px 16px 0' }}>
-        <button onClick={() => setPickerOpen(true)} style={{
-          width: '100%', padding: 16, borderRadius: 18, minHeight: 58,
-          border: '1.5px dashed rgba(34,197,94,.25)', fontSize: 15, color: '#22c55e', fontWeight: 700,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-          background: 'rgba(34,197,94,.04)',
-        }}>
+      {blocks.length === 0 && (
+        <div style={{ padding: '56px 28px 8px', textAlign: 'center' }}>
+          <div className="section-title" style={{ fontSize: 20, marginBottom: 6 }}>Empty workout</div>
+          <div className="meta" style={{ fontSize: 15 }}>Add the first exercise you're doing today.</div>
+        </div>
+      )}
+
+      <div style={{ padding: '14px 12px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <button onClick={() => setPickerOpen(true)} className={`btn ${blocks.length ? 'btn-secondary' : 'btn-primary'} btn-lg`} style={{ width: '100%' }}>
           + Add exercise
+        </button>
+        <button onClick={() => setDiscardConfirm(true)} className="btn btn-ghost" style={{ width: '100%', color: 'var(--red)', fontWeight: 600 }}>
+          Discard workout
         </button>
       </div>
 
+      {/* Floating rest timer */}
+      {rest && (
+        <div role="timer" aria-live="off" style={{
+          position: 'fixed', left: 0, right: 0, zIndex: 45,
+          bottom: 'calc(var(--nav-h) + var(--inset-bottom) + 10px)',
+          display: 'flex', justifyContent: 'center', padding: '0 12px', animation: 'fadeUp .2s ease',
+        }}>
+          <div style={{
+            width: '100%', maxWidth: 456, background: 'var(--surface3)', border: '1px solid var(--line)',
+            borderRadius: 18, padding: '10px 10px 10px 16px', position: 'relative', overflow: 'hidden',
+            display: 'flex', alignItems: 'center', gap: 8, boxShadow: '0 10px 30px rgba(0,0,0,.45)',
+          }}>
+            <div aria-hidden="true" style={{
+              position: 'absolute', left: 0, bottom: 0, height: 3, background: 'var(--green)',
+              width: `${(rest.remaining / rest.total) * 100}%`, transition: 'width 1s linear',
+            }} />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 13, color: 'var(--text-2)', fontWeight: 600 }}>Rest</div>
+              <div className="num" style={{ fontSize: 30, fontWeight: 700, lineHeight: 1, color: 'var(--text)' }}>{fmtTime(rest.remaining)}</div>
+            </div>
+            <button onClick={() => adjustRest(-15)} className="btn btn-secondary num" style={{ minWidth: 56, padding: 0, fontSize: 18 }} aria-label="15 seconds less">−15</button>
+            <button onClick={() => adjustRest(15)} className="btn btn-secondary num" style={{ minWidth: 56, padding: 0, fontSize: 18 }} aria-label="15 seconds more">+15</button>
+            <button onClick={skipRest} className="btn btn-primary" style={{ minWidth: 64, padding: '0 12px' }}>Skip</button>
+          </div>
+        </div>
+      )}
+
       {/* Discard sheet */}
       {discardConfirm && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,.8)', display: 'flex', alignItems: 'flex-end' }}>
-          <div style={{ width: '100%', maxWidth: 430, margin: '0 auto', background: '#141414', borderRadius: '20px 20px 0 0', padding: '28px 20px 48px' }}>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', marginBottom: 8 }}>Discard workout?</div>
-            <div style={{ fontSize: 14, color: '#888', marginBottom: 24 }}>All logged sets will be deleted.</div>
+        <div className="sheet-backdrop" onClick={() => setDiscardConfirm(false)}>
+          <div className="sheet" onClick={e => e.stopPropagation()} role="dialog" aria-label="Discard workout">
+            <div className="sheet-handle" />
+            <div className="section-title" style={{ fontSize: 20, marginBottom: 6 }}>Discard this workout?</div>
+            <div className="meta" style={{ fontSize: 15, marginBottom: 22 }}>
+              {doneCount ? `The ${doneCount} logged set${doneCount > 1 ? 's' : ''} will be deleted.` : 'Nothing has been logged yet.'}
+            </div>
             <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setDiscardConfirm(false)} style={{ flex: 1, padding: 15, borderRadius: 14, fontSize: 15, fontWeight: 600, background: '#1e1e1e', color: '#888', border: '1px solid #2a2a2a', minHeight: 52 }}>
-                Cancel
-              </button>
-              <button onClick={discard} style={{ flex: 1, padding: 15, borderRadius: 14, fontSize: 15, fontWeight: 700, background: 'rgba(255,68,68,.12)', color: '#ff4444', border: '1px solid rgba(255,68,68,.2)', minHeight: 52 }}>
-                Discard
-              </button>
+              <button onClick={() => setDiscardConfirm(false)} className="btn btn-secondary" style={{ flex: 1 }}>Keep going</button>
+              <button onClick={discard} className="btn btn-danger" style={{ flex: 1 }}>Discard</button>
             </div>
           </div>
         </div>

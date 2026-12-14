@@ -80,9 +80,9 @@ export default function AuthPage() {
             {['login','signup'].map(m => (
               <button key={m} onClick={() => { setMode(m); setError(''); setSuccess('') }} style={{
                 flex: 1, padding: '9px 0', borderRadius: 9, fontSize: 13, fontWeight: 700,
-                letterSpacing: '.04em', textTransform: 'uppercase', transition: 'all .2s',
+                letterSpacing: '.04em', transition: 'all .2s',
                 background: mode === m ? 'linear-gradient(120deg,#00ff88,#00e5ff)' : 'transparent',
-                color: mode === m ? '#000' : 'var(--muted)',
+                color: mode === m ? 'var(--green-ink)' : 'var(--muted)',
                 boxShadow: mode === m ? '0 0 18px rgba(0,255,136,.35)' : 'none',
               }}>
                 {m === 'login' ? 'Log In' : 'Sign Up'}
@@ -106,7 +106,7 @@ export default function AuthPage() {
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {['email','password'].map(field => (
               <div key={field}>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 8 }}>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: '.08em', color: 'var(--muted)', marginBottom: 8 }}>
                   {field}
                 </label>
                 <input
@@ -134,9 +134,9 @@ export default function AuthPage() {
               className={loading ? '' : 'glow'}
               style={{
                 marginTop: 6, width: '100%', padding: '15px 0', borderRadius: 14,
-                fontWeight: 800, fontSize: 15, letterSpacing: '.06em', textTransform: 'uppercase',
+                fontWeight: 800, fontSize: 15, letterSpacing: '.06em',
                 background: 'linear-gradient(120deg, #00ff88 0%, #00e5ff 100%)',
-                color: '#000', opacity: loading ? .6 : 1, transition: 'opacity .2s',
+                color: 'var(--green-ink)', opacity: loading ? .6 : 1, transition: 'opacity .2s',
               }}
             >
               {loading ? 'Please wait…' : mode === 'login' ? 'Log In' : 'Create Account'}

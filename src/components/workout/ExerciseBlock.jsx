@@ -1,100 +1,98 @@
+import { useState } from 'react'
 import VolBadge from './VolBadge.jsx'
 import StuckBanner from './StuckBanner.jsx'
-import SetRow from './SetRow.jsx'
-import { fmtRest, DEFAULT_REST } from '../../lib/strength.js'
+import SetRow, { SET_GRID } from './SetRow.jsx'
+import { fmtRest, DEFAULT_REST, REST_OPTIONS } from '../../lib/strength.js'
 
 export default function ExerciseBlock({
-  block,
-  blockIndex,
-  // onSwap,
-  onRemove,
-  onAddSet,
-  onLogSet,
-  onAdjustSet,
-  onUndoSet,
-  onCycleRest,
+  block, unit,
+  onRemove, onAddSet, onLogSet, onChangeSet, onUndoSet, onSetRest, onOpenProgress,
 }) {
+  const [menu, setMenu] = useState(false)
   const doneSets = block.sets.filter(s => s.done)
   const currentVol = doneSets.reduce((sum, s) => sum + (s.weight || 0) * s.reps, 0)
-  const lastTimeStr = block.lastSets.length
-    ? block.lastSets.map(s => `${s.weight_kg}×${s.reps}`).join(', ')
-    : null
+  const rest = block.rest || DEFAULT_REST
 
   return (
-    <div>
-      {block.stuck && blockIndex > 0 && (
-        <StuckBanner name={block.exercise.name} weight={block.stuck.weight} />
-      )}
-
-      <div style={{ background: 'var(--surface)', borderRadius: 20, border: '1px solid var(--border)', overflow: 'hidden' }}>
-        {/* Block header */}
-        <div style={{ padding: '14px 16px 10px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <div style={{ fontSize: 19, fontWeight: 800, color: '#fff', letterSpacing: -0.3 }}>{block.exercise.name}</div>
-              {/* <button
-                onClick={onSwap}
-                style={{
-                  fontSize: 11, fontWeight: 700, color: '#4ade80',
-                  background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.25)',
-                  borderRadius: 8, padding: '3px 8px', letterSpacing: '0.03em',
-                  lineHeight: 1.4,
-                }}
-              >
-                ⇄ Swap
-              </button> */}
-            </div>
-            {lastTimeStr && (
-              <div style={{ fontSize: 11, color: 'var(--hint)', marginTop: 3, fontWeight: 500 }}>Last: {lastTimeStr}</div>
-            )}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-            <VolBadge current={currentVol || null} prev={block.prevVolume || null} complete={doneSets.length >= block.lastSets.length} />
-            <button onClick={onCycleRest} aria-label="Change rest time" title="Rest time — tap to change" style={{
-              fontSize: 11, fontWeight: 700, color: 'var(--muted)', fontVariantNumeric: 'tabular-nums',
-              border: '1px solid var(--border)', borderRadius: 8, padding: '4px 7px', minHeight: 28,
+    <section className="card" style={{ overflow: 'hidden' }} aria-label={block.exercise.name}>
+      {/* Header */}
+      <div style={{ padding: '14px 12px 10px 16px', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <button onClick={onOpenProgress} style={{ fontSize: 18, fontWeight: 750, color: 'var(--text)', letterSpacing: '-0.01em', textAlign: 'left', lineHeight: 1.25 }}>
+            {block.exercise.name}
+          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+            <button onClick={() => setMenu(true)} className="num" aria-label={`Rest time ${fmtRest(rest)}, change`} style={{
+              fontSize: 15, fontWeight: 600, color: 'var(--text-2)', display: 'inline-flex', alignItems: 'center', gap: 4,
+              padding: '2px 8px', borderRadius: 8, background: 'var(--surface2)', minHeight: 28,
             }}>
-              ⏱ {fmtRest(block.rest || DEFAULT_REST)}
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="9" r="5.5" stroke="currentColor" strokeWidth="1.6" /><path d="M8 6.5V9l1.8 1.2M6.5 2h3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+              {fmtRest(rest)}
             </button>
-            <button onClick={onRemove} aria-label={`Remove ${block.exercise.name}`} style={{ color: '#555', fontSize: 22, lineHeight: 1, width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
+            <VolBadge current={currentVol || null} prev={block.prevVolume || null} complete={doneSets.length >= block.lastSets.length} />
           </div>
         </div>
-
-        {/* Column headers */}
-        <div style={{ display: 'grid', gridTemplateColumns: '26px 1fr 1fr 46px', padding: '0 12px 4px', borderTop: '1px solid var(--border-s)' }}>
-          {['SET', 'KG', 'REPS', ''].map((h, i) => (
-            <span key={i} style={{ fontSize: 10, color: 'var(--disabled)', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 700, paddingTop: 8, paddingBottom: 2 }}>{h}</span>
-          ))}
-        </div>
-
-        {/* Set rows */}
-        {block.sets.map((set, si) => (
-          <SetRow
-            key={set.lid}
-            set={set}
-            index={si}
-            onLog={() => onLogSet(si)}
-            onUndo={() => onUndoSet?.(si)}
-            onAdjust={(field, delta) => onAdjustSet(si, field, delta)}
-          />
-        ))}
-
-        {/* Add set */}
-        <button onClick={onAddSet} style={{
-          width: '100%', padding: '12px 16px', borderTop: '1px solid var(--border-s)',
-          fontSize: 13, color: 'var(--hint)', textAlign: 'center',
-          background: 'transparent', fontWeight: 600, minHeight: 46,
-          letterSpacing: '0.02em',
-        }}>
-          + Add set
+        <button onClick={() => setMenu(true)} className="icon-btn" aria-label={`Options for ${block.exercise.name}`} style={{ background: 'transparent', border: 'none' }}>
+          <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.5" /><circle cx="8" cy="8" r="1.5" /><circle cx="13" cy="8" r="1.5" /></svg>
         </button>
       </div>
 
-      {block.stuck && blockIndex === 0 && (
-        <div style={{ marginTop: 12 }}>
-          <StuckBanner name={block.exercise.name} weight={block.stuck.weight} />
+      {block.stuck && <div style={{ padding: '0 12px 10px' }}><StuckBanner name={block.exercise.name} weight={block.stuck.weight} unit={unit} /></div>}
+
+      {/* Column headers */}
+      <div style={{ display: 'grid', gridTemplateColumns: SET_GRID, columnGap: 8, padding: '6px 12px', borderTop: '1px solid var(--line-soft)' }}>
+        {['Set', 'Previous', unit, 'Reps', ''].map((h, i) => (
+          <span key={i} style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textAlign: i === 1 ? 'left' : 'center' }}>{h}</span>
+        ))}
+      </div>
+
+      {block.sets.map((set, si) => (
+        <SetRow
+          key={set.lid}
+          set={set}
+          index={si}
+          unit={unit}
+          prev={block.lastSets[si]}
+          onLog={() => onLogSet(si)}
+          onUndo={() => onUndoSet(si)}
+          onChange={(field, v) => onChangeSet(si, field, v)}
+          onUsePrev={() => {
+            const p = block.lastSets[si]
+            if (!p) return
+            onChangeSet(si, 'weight', p.weight_kg)
+            onChangeSet(si, 'reps', p.reps)
+          }}
+        />
+      ))}
+
+      <button onClick={onAddSet} style={{
+        width: '100%', minHeight: 48, borderTop: '1px solid var(--line-soft)',
+        fontSize: 15, color: 'var(--text-2)', fontWeight: 600,
+      }}>
+        + Add set
+      </button>
+
+      {menu && (
+        <div className="sheet-backdrop" onClick={() => setMenu(false)}>
+          <div className="sheet" onClick={e => e.stopPropagation()} role="dialog" aria-label={`${block.exercise.name} options`}>
+            <div className="sheet-handle" />
+            <div className="section-title" style={{ marginBottom: 14 }}>{block.exercise.name}</div>
+            <div className="meta" style={{ marginBottom: 8 }}>Rest between sets</div>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${REST_OPTIONS.length}, 1fr)`, gap: 6, marginBottom: 20 }}>
+              {REST_OPTIONS.map(r => (
+                <button key={r} onClick={() => { onSetRest(r); setMenu(false) }} className="num" aria-pressed={r === rest} style={{
+                  minHeight: 46, borderRadius: 10, fontSize: 18, fontWeight: 700,
+                  background: r === rest ? 'var(--green)' : 'var(--surface2)',
+                  color: r === rest ? 'var(--green-ink)' : 'var(--text)',
+                }}>{fmtRest(r)}</button>
+              ))}
+            </div>
+            <button className="btn btn-danger" style={{ width: '100%' }} onClick={() => { setMenu(false); onRemove() }}>
+              Remove exercise{doneSets.length ? ` and ${doneSets.length} logged set${doneSets.length > 1 ? 's' : ''}` : ''}
+            </button>
+          </div>
         </div>
       )}
-    </div>
+    </section>
   )
 }

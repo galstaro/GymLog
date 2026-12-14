@@ -89,16 +89,16 @@ export default function SmartSwap({ block, onSwap, onClose }) {
       <div style={{
         position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 91,
         maxWidth: 430, margin: '0 auto',
-        background: '#161616',
+        background: 'var(--surface2)',
         borderRadius: '22px 22px 0 0',
-        border: '1px solid #252525',
+        border: '1px solid var(--line)',
         borderBottom: 'none',
         paddingBottom: 'env(safe-area-inset-bottom, 16px)',
         animation: 'slideUp 0.38s cubic-bezier(0.32, 0.72, 0, 1) both',
       }}>
         {/* Drag handle */}
         <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 12, paddingBottom: 4 }}>
-          <div style={{ width: 36, height: 4, borderRadius: 2, background: '#333' }} />
+          <div style={{ width: 36, height: 4, borderRadius: 2, background: 'var(--text-3)' }} />
         </div>
 
         {/* Step dots */}
@@ -111,9 +111,9 @@ export default function SmartSwap({ block, onSwap, onClose }) {
               <div key={i} style={{
                 width: active ? 20 : 6, height: 6,
                 borderRadius: 3,
-                background: active ? '#4ade80' : done ? 'rgba(74,222,128,0.4)' : '#2a2a2a',
+                background: active ? 'var(--green)' : done ? 'rgba(74,222,128,0.4)' : 'var(--surface3)',
                 transition: 'all 0.25s ease',
-                boxShadow: active ? '0 0 8px rgba(74,222,128,0.6)' : 'none',
+                boxShadow: active ? 'none' : 'none',
               }} />
             )
           })}
@@ -125,7 +125,7 @@ export default function SmartSwap({ block, onSwap, onClose }) {
             onClick={() => setStep(s => s - 1)}
             style={{
               position: 'absolute', top: 20, left: 16,
-              background: 'none', color: '#4a4a60',
+              background: 'none', color: 'var(--text-3)',
               fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4,
             }}
           >
@@ -141,7 +141,7 @@ export default function SmartSwap({ block, onSwap, onClose }) {
           onClick={onClose}
           style={{
             position: 'absolute', top: 18, right: 16,
-            background: 'none', color: '#4a4a60', fontSize: 22, lineHeight: 1,
+            background: 'none', color: 'var(--text-3)', fontSize: 22, lineHeight: 1,
           }}
         >
           ×
@@ -153,11 +153,11 @@ export default function SmartSwap({ block, onSwap, onClose }) {
           {step === 1 && (
             <>
               <div style={{ marginBottom: 4 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#4ade80', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 6 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--green)', marginBottom: 6 }}>
                   Smart Swap
                 </div>
-                <div style={{ fontSize: 19, fontWeight: 800, color: '#fff', letterSpacing: -0.3 }}>
-                  Why swap <span style={{ color: '#4ade80' }}>{block.exercise.name}</span>?
+                <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--text)', letterSpacing: -0.3 }}>
+                  Why swap <span style={{ color: 'var(--green)' }}>{block.exercise.name}</span>?
                 </div>
               </div>
 
@@ -167,19 +167,19 @@ export default function SmartSwap({ block, onSwap, onClose }) {
                     key={r.id}
                     onClick={() => handleReasonPick(r.id)}
                     style={{
-                      background: '#1c1c1c',
-                      border: '1px solid #252525',
+                      background: 'var(--surface2)',
+                      border: '1px solid var(--line)',
                       borderRadius: 16,
                       padding: '20px 14px',
                       display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8,
                       textAlign: 'left',
                       transition: 'border-color 0.15s, background 0.15s',
                     }}
-                    onPointerEnter={e => { e.currentTarget.style.borderColor = '#4ade80'; e.currentTarget.style.background = 'rgba(74,222,128,0.06)' }}
-                    onPointerLeave={e => { e.currentTarget.style.borderColor = '#252525'; e.currentTarget.style.background = '#1c1c1c' }}
+                    onPointerEnter={e => { e.currentTarget.style.borderColor = 'var(--green)'; e.currentTarget.style.background = 'rgba(74,222,128,0.06)' }}
+                    onPointerLeave={e => { e.currentTarget.style.borderColor = 'var(--surface3)'; e.currentTarget.style.background = 'var(--surface2)' }}
                   >
                     <span style={{ fontSize: 26 }}>{r.icon}</span>
-                    <span style={{ fontSize: 14, fontWeight: 700, color: '#e2e2e8', lineHeight: 1.2 }}>{r.label}</span>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', lineHeight: 1.2 }}>{r.label}</span>
                   </button>
                 ))}
               </div>
@@ -190,10 +190,10 @@ export default function SmartSwap({ block, onSwap, onClose }) {
           {step === 2 && (
             <>
               <div style={{ marginBottom: 20 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#4ade80', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 6 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--green)', marginBottom: 6 }}>
                   Smart Swap · Step 2
                 </div>
-                <div style={{ fontSize: 19, fontWeight: 800, color: '#fff', letterSpacing: -0.3 }}>
+                <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--text)', letterSpacing: -0.3 }}>
                   Where does it hurt?
                 </div>
               </div>
@@ -204,17 +204,17 @@ export default function SmartSwap({ block, onSwap, onClose }) {
                     key={loc}
                     onClick={() => handlePainPick(loc)}
                     style={{
-                      background: '#1c1c1c',
-                      border: '1px solid #252525',
+                      background: 'var(--surface2)',
+                      border: '1px solid var(--line)',
                       borderRadius: 14,
                       padding: '16px 18px',
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                       transition: 'border-color 0.15s, background 0.15s',
                     }}
-                    onPointerEnter={e => { e.currentTarget.style.borderColor = '#4ade80'; e.currentTarget.style.background = 'rgba(74,222,128,0.06)' }}
-                    onPointerLeave={e => { e.currentTarget.style.borderColor = '#252525'; e.currentTarget.style.background = '#1c1c1c' }}
+                    onPointerEnter={e => { e.currentTarget.style.borderColor = 'var(--green)'; e.currentTarget.style.background = 'rgba(74,222,128,0.06)' }}
+                    onPointerLeave={e => { e.currentTarget.style.borderColor = 'var(--surface3)'; e.currentTarget.style.background = 'var(--surface2)' }}
                   >
-                    <span style={{ fontSize: 15, fontWeight: 700, color: '#e2e2e8' }}>{loc}</span>
+                    <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{loc}</span>
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                       <path d="M6 3l5 5-5 5" stroke="#4a4a60" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
@@ -228,16 +228,16 @@ export default function SmartSwap({ block, onSwap, onClose }) {
           {step === 3 && (
             <>
               <div style={{ marginBottom: 20 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#4ade80', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 6 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--green)', marginBottom: 6 }}>
                   Smart Swap · Suggestions
                 </div>
-                <div style={{ fontSize: 19, fontWeight: 800, color: '#fff', letterSpacing: -0.3 }}>
+                <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--text)', letterSpacing: -0.3 }}>
                   Pick an alternative
                 </div>
               </div>
 
               {suggestions.length === 0 ? (
-                <div style={{ textAlign: 'center', color: '#555', fontSize: 14, padding: '32px 0' }}>
+                <div style={{ textAlign: 'center', color: 'var(--text-3)', fontSize: 14, padding: '32px 0' }}>
                   No suggestions found. Try a different reason.
                 </div>
               ) : (
@@ -249,27 +249,27 @@ export default function SmartSwap({ block, onSwap, onClose }) {
                         key={swap.name}
                         onClick={() => handleSelect(swap)}
                         style={{
-                          background: '#1c1c1c',
-                          border: '1px solid #252525',
+                          background: 'var(--surface2)',
+                          border: '1px solid var(--line)',
                           borderRadius: 16,
                           padding: '16px 16px',
                           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
                           textAlign: 'left',
                           transition: 'border-color 0.15s, background 0.15s',
                         }}
-                        onPointerEnter={e => { e.currentTarget.style.borderColor = '#4ade80'; e.currentTarget.style.background = 'rgba(74,222,128,0.06)' }}
-                        onPointerLeave={e => { e.currentTarget.style.borderColor = '#252525'; e.currentTarget.style.background = '#1c1c1c' }}
+                        onPointerEnter={e => { e.currentTarget.style.borderColor = 'var(--green)'; e.currentTarget.style.background = 'rgba(74,222,128,0.06)' }}
+                        onPointerLeave={e => { e.currentTarget.style.borderColor = 'var(--surface3)'; e.currentTarget.style.background = 'var(--surface2)' }}
                       >
                         <div style={{ flex: 1 }}>
-                          <div style={{ fontSize: 16, fontWeight: 800, color: '#fff', marginBottom: 4 }}>{swap.name}</div>
-                          <div style={{ fontSize: 12, color: '#666', fontWeight: 500, lineHeight: 1.4 }}>{swap.reason}</div>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{swap.name}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 500, lineHeight: 1.4 }}>{swap.reason}</div>
                         </div>
                         {sw !== null && (
                           <div style={{
                             background: 'rgba(74,222,128,0.12)',
                             border: '1px solid rgba(74,222,128,0.25)',
                             borderRadius: 10, padding: '6px 10px',
-                            fontSize: 13, fontWeight: 800, color: '#4ade80',
+                            fontSize: 13, fontWeight: 800, color: 'var(--green)',
                             whiteSpace: 'nowrap', flexShrink: 0,
                           }}>
                             ~{sw} kg
@@ -287,38 +287,38 @@ export default function SmartSwap({ block, onSwap, onClose }) {
           {step === 4 && selected && (
             <>
               <div style={{ marginBottom: 24 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#4ade80', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 6 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--green)', marginBottom: 6 }}>
                   Smart Swap · Confirm
                 </div>
-                <div style={{ fontSize: 19, fontWeight: 800, color: '#fff', letterSpacing: -0.3 }}>
+                <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--text)', letterSpacing: -0.3 }}>
                   Swap to this exercise?
                 </div>
               </div>
 
               {/* From → To */}
               <div style={{
-                background: '#1c1c1c', border: '1px solid #252525',
+                background: 'var(--surface2)', border: '1px solid var(--line)',
                 borderRadius: 16, padding: '18px 16px', marginBottom: 16,
                 display: 'flex', alignItems: 'center', gap: 12,
               }}>
                 <div style={{ flex: 1, textAlign: 'center' }}>
-                  <div style={{ fontSize: 11, color: '#555', fontWeight: 600, marginBottom: 4 }}>FROM</div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: '#888' }}>{block.exercise.name}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600, marginBottom: 4 }}>FROM</div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-2)' }}>{block.exercise.name}</div>
                 </div>
-                <div style={{ fontSize: 20, color: '#4ade80', flexShrink: 0 }}>⇄</div>
+                <div style={{ fontSize: 20, color: 'var(--green)', flexShrink: 0 }}>⇄</div>
                 <div style={{ flex: 1, textAlign: 'center' }}>
-                  <div style={{ fontSize: 11, color: '#4ade80', fontWeight: 600, marginBottom: 4 }}>TO</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>{selected.name}</div>
+                  <div style={{ fontSize: 11, color: 'var(--green)', fontWeight: 600, marginBottom: 4 }}>TO</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{selected.name}</div>
                 </div>
               </div>
 
               {/* Reason */}
               <div style={{
-                background: '#1c1c1c', border: '1px solid #252525',
+                background: 'var(--surface2)', border: '1px solid var(--line)',
                 borderRadius: 14, padding: '14px 16px', marginBottom: 16,
               }}>
-                <div style={{ fontSize: 11, color: '#555', fontWeight: 600, marginBottom: 4 }}>WHY THIS SWAP</div>
-                <div style={{ fontSize: 13, color: '#aaa', lineHeight: 1.5 }}>{selected.reason}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600, marginBottom: 4 }}>WHY THIS SWAP</div>
+                <div style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5 }}>{selected.reason}</div>
               </div>
 
               {/* Weight suggestion */}
@@ -331,10 +331,10 @@ export default function SmartSwap({ block, onSwap, onClose }) {
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                   }}>
                     <div>
-                      <div style={{ fontSize: 11, color: '#4ade80', fontWeight: 700, marginBottom: 2 }}>SUGGESTED WEIGHT</div>
-                      <div style={{ fontSize: 12, color: '#555' }}>Based on your {block.exercise.name} history</div>
+                      <div style={{ fontSize: 11, color: 'var(--green)', fontWeight: 700, marginBottom: 2 }}>SUGGESTED WEIGHT</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-3)' }}>Based on your {block.exercise.name} history</div>
                     </div>
-                    <div style={{ fontSize: 22, fontWeight: 900, color: '#4ade80', textShadow: '0 0 12px rgba(74,222,128,.5)' }}>
+                    <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--green)', textShadow: 'none' }}>
                       {sw} kg
                     </div>
                   </div>
@@ -343,7 +343,7 @@ export default function SmartSwap({ block, onSwap, onClose }) {
                 )
               })()}
 
-              <div style={{ fontSize: 12, color: '#555', textAlign: 'center', marginBottom: 16 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-3)', textAlign: 'center', marginBottom: 16 }}>
                 This only affects this session — your exercise list stays the same.
               </div>
 
@@ -352,9 +352,9 @@ export default function SmartSwap({ block, onSwap, onClose }) {
                 style={{
                   width: '100%', padding: '16px 0', borderRadius: 14,
                   fontSize: 16, fontWeight: 900,
-                  background: 'linear-gradient(135deg, #22c55e, #4ade80)',
-                  color: '#000',
-                  boxShadow: '0 0 24px rgba(74,222,128,.4)',
+                  background: 'var(--green)',
+                  color: 'var(--green-ink)',
+                  boxShadow: 'none',
                   letterSpacing: -0.2,
                 }}
               >

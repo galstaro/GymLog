@@ -1,109 +1,51 @@
 import { useNavigate, useLocation } from 'react-router-dom'
+import { hasActiveWorkout } from '../lib/templates.js'
+
+const Icon = {
+  home: <path d="M3.5 11L12 4l8.5 7v8.5a1 1 0 01-1 1h-4.5v-6h-6v6H4.5a1 1 0 01-1-1V11z" />,
+  workout: <g><rect x="2" y="9" width="3" height="6" rx="1" /><rect x="5" y="7" width="3" height="10" rx="1" /><rect x="16" y="7" width="3" height="10" rx="1" /><rect x="19" y="9" width="3" height="6" rx="1" /><path d="M8 12h8" /></g>,
+  progress: <path d="M4 18l5-6 4 3 7-9M15 6h5v5" />,
+  settings: <g><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3h0a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8v0a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z" /></g>,
+}
 
 const TABS = [
-  {
-    id: 'home', label: 'Home', path: '/',
-    icon: (active) => (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-        <path d="M3 11.5L12 3l9 8.5V21a1 1 0 01-1 1H5a1 1 0 01-1-1V11.5z"
-          stroke={active ? '#22c55e' : '#3a3a50'} strokeWidth="1.8" strokeLinejoin="round"
-          fill={active ? 'rgba(34,197,94,.18)' : 'none'} />
-        <path d="M9 22v-7h6v7" stroke={active ? '#22c55e' : '#3a3a50'} strokeWidth="1.8" strokeLinejoin="round" />
-      </svg>
-    ),
-  },
-  {
-    id: 'workout', label: 'Workout', path: '/workout/active',
-    icon: (active) => (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-        <path d="M13 2L4.5 13H12L11 22l8.5-11H13L13 2z"
-          stroke={active ? '#22c55e' : '#3a3a50'} strokeWidth="1.8"
-          strokeLinejoin="round" strokeLinecap="round"
-          fill={active ? 'rgba(34,197,94,.18)' : 'none'} />
-      </svg>
-    ),
-  },
-  {
-    id: 'progress', label: 'Progress', path: '/exercises',
-    icon: (active) => (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-        <polyline points="3,17 7,11 11,14 15,7 19,10"
-          stroke={active ? '#22c55e' : '#3a3a50'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        <line x1="3" y1="20" x2="21" y2="20"
-          stroke={active ? 'rgba(34,197,94,.4)' : '#222230'} strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-    ),
-  },
-  {
-    id: 'settings', label: 'Settings', path: '/settings',
-    icon: (active) => (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="3" stroke={active ? '#22c55e' : '#3a3a50'} strokeWidth="1.8" />
-        <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"
-          stroke={active ? '#22c55e' : '#3a3a50'} strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-    ),
-  },
+  { id: 'home', label: 'Home', path: '/', match: p => p === '/' || p === '/milestones' },
+  { id: 'workout', label: 'Workout', path: '/workout/active', match: p => p === '/workout/active' },
+  { id: 'progress', label: 'Progress', path: '/exercises', match: p => p.startsWith('/exercise') },
+  { id: 'settings', label: 'Settings', path: '/settings', match: p => p === '/settings' },
 ]
 
 export default function BottomNav() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const live = hasActiveWorkout()
 
   return (
-    <nav style={{
-      position: 'fixed', bottom: 0, left: 0, right: 0,
-      zIndex: 50,
+    <nav aria-label="Main" style={{
+      position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 50,
+      background: 'rgba(13,16,15,.92)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
+      borderTop: '1px solid var(--line-soft)', paddingBottom: 'var(--inset-bottom)',
     }}>
-      {/* Blur background panel — sits flush at the very bottom */}
-      <div style={{
-        position: 'absolute', inset: 0,
-        background: 'rgba(6,6,8,0.96)',
-        backdropFilter: 'blur(24px)',
-        WebkitBackdropFilter: 'blur(24px)',
-        borderTop: '0.5px solid rgba(34,197,94,0.12)',
-      }} />
-
-      {/* Tab buttons — sit above safe area */}
-      <div style={{
-        position: 'relative',
-        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-        display: 'flex', maxWidth: 430, margin: '0 auto',
-      }}>
-      {TABS.map(tab => {
-        const active = pathname === tab.path ||
-          (tab.path !== '/' && tab.path !== '/settings' && pathname.startsWith(tab.path.split('/active')[0]))
-        return (
-          <button key={tab.id} onClick={() => navigate(tab.path)} style={{
-            flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-            padding: '10px 0 8px', gap: 4, minHeight: 'var(--nav-h)', background: 'transparent',
-            position: 'relative',
-          }}>
-            {/* active indicator dot */}
-            {active && (
-              <div style={{
-                position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)',
-                width: 32, height: 2.5, borderRadius: 2,
-                background: 'linear-gradient(90deg, #22c55e, #4ade80)',
-                boxShadow: '0 0 10px rgba(34,197,94,.8)',
-              }} />
-            )}
-            <div style={{
-              filter: active ? 'drop-shadow(0 0 6px rgba(34,197,94,.5))' : 'none',
-              transition: 'filter .2s',
+      <div style={{ display: 'flex', maxWidth: 480, margin: '0 auto' }}>
+        {TABS.map(tab => {
+          const active = tab.match(pathname)
+          const color = active ? 'var(--text)' : 'var(--text-3)'
+          return (
+            <button key={tab.id} onClick={() => navigate(tab.path)} aria-current={active ? 'page' : undefined} style={{
+              flex: 1, minHeight: 'var(--nav-h)', display: 'flex', flexDirection: 'column',
+              alignItems: 'center', justifyContent: 'center', gap: 3, color, position: 'relative',
             }}>
-              {tab.icon(active)}
-            </div>
-            <span style={{
-              fontSize: 10, letterSpacing: '0.04em', fontWeight: active ? 700 : 500,
-              color: active ? '#22c55e' : '#3a3a50',
-              transition: 'color .2s',
-            }}>
-              {tab.label}
-            </span>
-          </button>
-        )
-      })}
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={active ? 'var(--green)' : 'currentColor'}
+                strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                {Icon[tab.id]}
+              </svg>
+              {tab.id === 'workout' && live && !active && (
+                <span aria-label="Workout in progress" style={{ position: 'absolute', top: 9, left: 'calc(50% + 9px)', width: 8, height: 8, borderRadius: 4, background: 'var(--green)', border: '2px solid var(--bg)' }} />
+              )}
+              <span style={{ fontSize: 11, fontWeight: active ? 700 : 500 }}>{tab.label}</span>
+            </button>
+          )
+        })}
       </div>
     </nav>
   )

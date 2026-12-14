@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { DEFAULT_EXERCISES } from '../lib/exercises'
 import { setUser as setSentryUser } from '../lib/sentry.js'
+import { adoptUnit } from '../lib/units.js'
 
 const ensuredUsers = new Set()
 
@@ -14,6 +15,7 @@ export function useAuth() {
       setUser(session?.user ?? null)
       setSentryUser(session?.user ?? null)
       if (session?.user) ensureExercises(session.user.id)
+      adoptUnit(session?.user?.user_metadata?.unit)
       setLoading(false)
     })
 

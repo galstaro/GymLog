@@ -67,7 +67,7 @@ export default function LoginPage() {
 
       {/* Logo */}
       <div style={{ marginBottom: 44, textAlign: 'center', position: 'relative', zIndex: 1, animation: 'fadeUp .5s ease both' }}>
-        <div style={{ fontFamily: 'Pacifico, cursive', fontSize: 46, color: '#4ade80', lineHeight: 1.1, marginBottom: 10 }}>GymLog</div>
+        <div style={{ fontFamily: 'Pacifico, cursive', fontSize: 46, color: 'var(--green)', lineHeight: 1.1, marginBottom: 10 }}>GymLog</div>
         <div style={{ fontSize: 14, color: 'var(--hint)', fontWeight: 500, letterSpacing: '0.01em' }}>
           Track every rep. Beat every session.
         </div>
@@ -92,9 +92,9 @@ export default function LoginPage() {
           {['login', 'signup'].map(t => (
             <button key={t} onClick={() => { setTab(t); setError(''); setSuccess('') }} style={{
               flex: 1, padding: '10px 0', borderRadius: 9, fontSize: 14, fontWeight: 700,
-              background: tab === t ? 'linear-gradient(135deg, #22c55e, #4ade80)' : 'transparent',
-              color: tab === t ? '#000' : 'var(--hint)',
-              boxShadow: tab === t ? '0 0 16px rgba(34,197,94,.3)' : 'none',
+              background: tab === t ? 'var(--green)' : 'transparent',
+              color: tab === t ? 'var(--green-ink)' : 'var(--hint)',
+              boxShadow: tab === t ? 'none' : 'none',
               transition: 'all .18s',
             }}>
               {t === 'login' ? 'Log In' : 'Sign Up'}
@@ -110,8 +110,8 @@ export default function LoginPage() {
           style={{
             width: '100%', padding: '14px 0', borderRadius: 14,
             fontSize: 15, fontWeight: 700,
-            background: googleLoading ? 'var(--surface2)' : '#fff',
-            color: googleLoading ? 'var(--hint)' : '#111',
+            background: googleLoading ? 'var(--surface2)' : 'var(--text)',
+            color: googleLoading ? 'var(--hint)' : 'var(--surface)',
             border: '1px solid rgba(255,255,255,0.12)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
             marginBottom: 16,
@@ -121,7 +121,7 @@ export default function LoginPage() {
           }}
         >
           {googleLoading ? (
-            <div style={{ width: 18, height: 18, border: '2px solid #ccc', borderTopColor: '#555', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
+            <div style={{ width: 18, height: 18, border: '2px solid var(--text)', borderTopColor: 'var(--text-3)', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
           ) : (
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
               <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 01-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
@@ -160,7 +160,7 @@ export default function LoginPage() {
                 borderRadius: 14, fontSize: 15,
                 background: 'var(--bg)',
                 border: '1px solid var(--border-d)',
-                color: '#fff', outline: 'none',
+                color: 'var(--text)', outline: 'none',
               }}
             />
           </div>
@@ -185,7 +185,7 @@ export default function LoginPage() {
                 borderRadius: 14, fontSize: 15,
                 background: 'var(--bg)',
                 border: '1px solid var(--border-d)',
-                color: '#fff', outline: 'none',
+                color: 'var(--text)', outline: 'none',
               }}
             />
           </div>
@@ -199,7 +199,7 @@ export default function LoginPage() {
           )}
           {success && (
             <div style={{
-              fontSize: 13, color: '#4ade80', padding: '10px 14px',
+              fontSize: 13, color: 'var(--green)', padding: '10px 14px',
               background: 'rgba(34,197,94,.08)', borderRadius: 10,
               border: '1px solid rgba(34,197,94,.2)',
             }}>{success}</div>
@@ -208,10 +208,10 @@ export default function LoginPage() {
           <button type="submit" disabled={loading} style={{
             width: '100%', padding: '16px 0', borderRadius: 14,
             fontSize: 16, fontWeight: 900,
-            background: loading ? 'var(--surface2)' : 'linear-gradient(135deg, #22c55e 0%, #4ade80 100%)',
-            color: loading ? 'var(--hint)' : '#000',
+            background: loading ? 'var(--surface2)' : 'var(--green)',
+            color: loading ? 'var(--hint)' : 'var(--green-ink)',
             marginTop: 4, letterSpacing: -0.2,
-            boxShadow: loading ? 'none' : '0 0 28px rgba(34,197,94,.4), 0 4px 16px rgba(0,0,0,.4)',
+            boxShadow: loading ? 'none' : 'none',
             transition: 'all .18s',
           }}>
             {loading ? '…' : tab === 'login' ? 'Log In' : 'Create Account'}
@@ -226,7 +226,7 @@ export default function LoginPage() {
       }}>
         {tab === 'login' ? "Don't have an account? " : 'Already have an account? '}
         <button onClick={() => { setTab(tab === 'login' ? 'signup' : 'login'); setError(''); setSuccess('') }} style={{
-          color: '#22c55e', fontWeight: 700, fontSize: 12, background: 'none',
+          color: 'var(--green)', fontWeight: 700, fontSize: 12, background: 'none',
         }}>
           {tab === 'login' ? 'Sign up' : 'Log in'}
         </button>
@@ -234,13 +234,13 @@ export default function LoginPage() {
 
       {/* Legal links */}
       <div style={{
-        marginTop: 14, fontSize: 11, color: '#444',
+        marginTop: 14, fontSize: 11, color: 'var(--text-3)',
         position: 'relative', zIndex: 1,
         display: 'flex', gap: 14, justifyContent: 'center',
       }}>
-        <a href="/privacy.html" target="_blank" rel="noopener" style={{ color: '#666', textDecoration: 'none' }}>Privacy</a>
-        <span style={{ color: '#2a2a2a' }}>·</span>
-        <a href="/terms.html" target="_blank" rel="noopener" style={{ color: '#666', textDecoration: 'none' }}>Terms</a>
+        <a href="/privacy.html" target="_blank" rel="noopener" style={{ color: 'var(--text-3)', textDecoration: 'none' }}>Privacy</a>
+        <span style={{ color: 'var(--surface3)' }}>·</span>
+        <a href="/terms.html" target="_blank" rel="noopener" style={{ color: 'var(--text-3)', textDecoration: 'none' }}>Terms</a>
       </div>
     </div>
   )

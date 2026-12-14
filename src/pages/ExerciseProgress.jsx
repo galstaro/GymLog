@@ -4,11 +4,13 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import { e1rm } from '../lib/strength.js'
+import { useUnit } from '../hooks/useUnit.js'
+import { toDisplay, fmtWeight, fmtVolume } from '../lib/units.js'
 
 const METRICS = [
-  { key: 'e1rm', label: 'Est. 1RM', unit: 'kg', hint: 'Estimated one-rep max — counts reps, not just weight' },
-  { key: 'maxWeight', label: 'Max weight', unit: 'kg', hint: 'Heaviest set each session' },
-  { key: 'volume', label: 'Volume', unit: 'kg', hint: 'Weight × reps, all sets' },
+  { key: 'e1rm', label: 'Est. 1RM', hint: 'Estimated one-rep max. Counts extra reps, not just heavier weight.' },
+  { key: 'maxWeight', label: 'Top weight', hint: 'Heaviest set in each session.' },
+  { key: 'volume', label: 'Volume', hint: 'Weight × reps, added up over all sets in a session.' },
 ]
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -65,8 +67,8 @@ function Chart({ sessions, metric }) {
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', display: 'block' }}>
       <defs>
         <linearGradient id="ag2" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#22c55e" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#22c55e" stopOpacity="0" />
+          <stop offset="0%" stopColor="#2edb72" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#2edb72" stopOpacity="0" />
         </linearGradient>
         <filter id="glow2">
           <feGaussianBlur stdDeviation="2" result="blur" />
@@ -77,29 +79,29 @@ function Chart({ sessions, metric }) {
       {/* Grid */}
       {gridLevels.map((g, i) => (
         <g key={i}>
-          <line x1={padL} y1={g.y} x2={W - padR} y2={g.y} stroke="#1e1e1e" strokeWidth="0.5" />
-          <text x={padL - 5} y={g.y + 3.5} fill="#333" fontSize="9" textAnchor="end" fontFamily="monospace">{g.w}</text>
+          <line x1={padL} y1={g.y} x2={W - padR} y2={g.y} stroke="#2a302d" strokeWidth="0.5" />
+          <text x={padL - 5} y={g.y + 3.5} fill="#858f89" fontSize="10" textAnchor="end" fontFamily="Barlow Condensed, system-ui">{g.w}</text>
         </g>
       ))}
 
       {/* X labels */}
       {xLabels.map((l, i) => (
-        <text key={i} x={Math.max(padL + 4, Math.min(l.x, W - padR - 12))} y={H - 5} fill="#333" fontSize="8" textAnchor="middle">{l.label}</text>
+        <text key={i} x={Math.max(padL + 4, Math.min(l.x, W - padR - 12))} y={H - 5} fill="#858f89" fontSize="10" textAnchor="middle">{l.label}</text>
       ))}
 
       {/* Area fill */}
       <path d={areaD} fill="url(#ag2)" />
 
       {/* Line */}
-      <polyline points={pts.join(' ')} fill="none" stroke="#22c55e" strokeWidth="1.5" strokeLinejoin="round" />
+      <polyline points={pts.join(' ')} fill="none" stroke="#2edb72" strokeWidth="2.2" strokeLinejoin="round" />
 
       {/* Dots */}
       {sessions.map((s, i) => {
         const isPR = s === prSession
         return (
           <circle key={i} cx={px(s)} cy={py(s)}
-            r={isPR ? 5.5 : 3.5} fill="#22c55e"
-            stroke={isPR ? '#0f2d18' : 'none'} strokeWidth={isPR ? 2.5 : 0}
+            r={isPR ? 5.5 : 3.5} fill="#2edb72"
+            stroke={isPR ? '#0d100f' : 'none'} strokeWidth={isPR ? 2.5 : 0}
             filter={isPR ? 'url(#glow2)' : undefined}
           />
         )
@@ -124,6 +126,7 @@ export default function ExerciseProgress() {
   const [sessions, setSessions] = useState([])
   const [loading, setLoading] = useState(true)
   const [metric, setMetric] = useState('e1rm')
+  const unit = useUnit()
 
   useEffect(() => { if (user) load() }, [user, id])
 
@@ -141,6 +144,7 @@ export default function ExerciseProgress() {
       const date = s.workouts?.date || s.created_at?.split('T')[0]
       if (!byWorkout[date]) byWorkout[date] = { date, sets: [], maxWeight: 0, volume: 0, e1rm: 0 }
       byWorkout[date].sets.push(s)
+      if (!byWorkout[date].top || s.weight_kg > byWorkout[date].top.weight_kg || (s.weight_kg === byWorkout[date].top.weight_kg && s.reps > byWorkout[date].top.reps)) byWorkout[date].top = s
       byWorkout[date].maxWeight = Math.max(byWorkout[date].maxWeight, s.weight_kg)
       byWorkout[date].e1rm = Math.max(byWorkout[date].e1rm, e1rm(s.weight_kg, s.reps))
       byWorkout[date].volume += s.weight_kg * s.reps
@@ -151,82 +155,81 @@ export default function ExerciseProgress() {
 
   if (loading) return (
     <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
-      <div style={{ width: 24, height: 24, border: '2px solid #1e1e1e', borderTopColor: '#22c55e', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
+      <div style={{ width: 24, height: 24, border: '2px solid var(--line)', borderTopColor: 'var(--green)', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
     </div>
   )
 
-  const pr = sessions.length ? Math.max(...sessions.map(s => s.maxWeight)) : null
+  const pr = sessions.length ? Math.max(...sessions.map(s => s.maxWeight)) : 0
   const bestE1rm = sessions.length ? Math.max(...sessions.map(s => s.e1rm)) : 0
   const m = METRICS.find(x => x.key === metric)
+  // Chart in the user's unit
+  const chartSessions = sessions
+    .map(s => ({ ...s, maxWeight: toDisplay(s.maxWeight, unit), e1rm: toDisplay(s.e1rm, unit), volume: Math.round(toDisplay(s.volume, unit)) }))
+    .filter(s => s[metric] > 0)
 
   return (
-    <div style={{ flex: 1, paddingBottom: 'var(--page-pb)', background: '#0a0a0a' }}>
-      {/* Top bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px 14px' }}>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 22, fontWeight: 700, color: '#fff', letterSpacing: -0.3 }}>{exercise?.name}</div>
-          <div style={{ fontSize: 12, color: '#555', textTransform: 'capitalize', marginTop: 2 }}>{exercise?.muscle_group}</div>
-        </div>
-        <button onClick={() => navigate(-1)} style={{ width: 36, height: 36, borderRadius: '50%', background: '#1a1a1a', border: '1px solid #1e1e1e', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-            <path d="M10 3L5 8l5 5" stroke="#666" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+    <div style={{ flex: 1, paddingBottom: 'var(--page-pb)', background: 'var(--bg)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px 18px' }}>
+        <button onClick={() => navigate(-1)} className="icon-btn" aria-label="Back">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3L5 8l5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
+        <div style={{ minWidth: 0 }}>
+          <h1 className="title" style={{ fontSize: 24 }}>{exercise?.name}</h1>
+          <div className="meta" style={{ textTransform: 'capitalize' }}>{exercise?.muscle_group}</div>
+        </div>
       </div>
 
-      {/* PR badge */}
-      {pr !== null && (
-        <div style={{ margin: '0 20px 6px' }}>
-          <span style={{ fontSize: 12, padding: '4px 10px', borderRadius: 8, background: 'rgba(34,197,94,.1)', border: '1px solid rgba(34,197,94,.25)', color: '#22c55e', fontWeight: 500 }}>
-            Personal Record: {pr} kg
-          </span>
-          {bestE1rm > 0 && (
-            <span style={{ fontSize: 12, padding: '4px 10px', borderRadius: 8, marginLeft: 6, background: '#151515', border: '1px solid #262626', color: '#bbb', fontWeight: 500 }}>
-              Est. 1RM: {bestE1rm} kg
-            </span>
-          )}
+      {sessions.length > 0 && (
+        <div className="card" style={{ margin: '0 16px 14px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', padding: '14px 0' }}>
+          {[
+            { label: 'Top weight', value: fmtWeight(pr, unit, { withUnit: false }), unit },
+            { label: 'Est. 1RM', value: bestE1rm ? fmtWeight(bestE1rm, unit, { withUnit: false }) : '—', unit: bestE1rm ? unit : '' },
+            { label: 'Sessions', value: sessions.length, unit: '' },
+          ].map((x, i) => (
+            <div key={x.label} style={{ padding: '0 16px', borderLeft: i ? '1px solid var(--line-soft)' : 'none' }}>
+              <div className="num" style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}>{x.value} <span style={{ fontSize: 15, color: 'var(--text-3)' }}>{x.unit}</span></div>
+              <div className="meta">{x.label}</div>
+            </div>
+          ))}
         </div>
       )}
 
       {/* Metric toggle */}
-      <div role="tablist" style={{ display: 'flex', gap: 4, margin: '12px 16px 8px', padding: 4, background: '#111', border: '1px solid #1a1a1a', borderRadius: 12 }}>
+      <div role="tablist" aria-label="Chart metric" style={{ display: 'flex', gap: 4, margin: '0 16px 8px', padding: 4, background: 'var(--surface)', border: '1px solid var(--line-soft)', borderRadius: 14 }}>
         {METRICS.map(x => (
           <button key={x.key} role="tab" aria-selected={metric === x.key} onClick={() => setMetric(x.key)} style={{
-            flex: 1, minHeight: 36, borderRadius: 9, fontSize: 13, fontWeight: 700,
-            background: metric === x.key ? 'rgba(34,197,94,.14)' : 'transparent',
-            color: metric === x.key ? '#4ade80' : '#888',
+            flex: 1, minHeight: 40, borderRadius: 10, fontSize: 14, fontWeight: 650,
+            background: metric === x.key ? 'var(--surface3)' : 'transparent',
+            color: metric === x.key ? 'var(--text)' : 'var(--text-3)',
           }}>{x.label}</button>
         ))}
       </div>
-      <div style={{ fontSize: 12, color: '#888', margin: '0 20px 12px' }}>{m.hint}</div>
+      <div className="meta" style={{ margin: '0 20px 10px' }}>{m.hint}</div>
 
-      {/* Chart */}
-      <div style={{ margin: '0 16px 24px', background: '#111', borderRadius: 16, border: '1px solid #1a1a1a', padding: '14px 10px 10px' }}>
-        {sessions.filter(s => s[metric] > 0).length >= 2 ? (
-          <Chart sessions={sessions.filter(s => s[metric] > 0)} metric={metric} />
+      <div className="card" style={{ margin: '0 16px 24px', padding: '14px 10px 10px' }}>
+        {chartSessions.length >= 2 ? (
+          <Chart sessions={chartSessions} metric={metric} />
         ) : (
-          <div style={{ textAlign: 'center', padding: '28px 0', color: '#333', fontSize: 13 }}>
-            Log at least 2 sessions to see the chart
+          <div style={{ textAlign: 'center', padding: '28px 16px', color: 'var(--text-2)', fontSize: 15 }}>
+            Log this exercise in two sessions to see a trend.
           </div>
         )}
       </div>
 
-      {/* Session history */}
       {sessions.length > 0 && (
-        <div style={{ margin: '0 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {[...sessions].reverse().map((s, i) => (
-            <div key={i} style={{ background: '#111', borderRadius: 12, border: '1px solid #1a1a1a', display: 'flex', alignItems: 'center' }}>
-              <div style={{ flex: 1, padding: '12px 14px', borderRight: '1px solid #1a1a1a' }}>
-                <div style={{ fontSize: 12, color: '#aaa' }}>{fmtSessionDate(s.date)}</div>
+        <div style={{ margin: '0 16px' }}>
+          <div className="section-title" style={{ margin: '0 4px 10px' }}>History</div>
+          <div className="list">
+            {[...sessions].reverse().map((s, i) => (
+              <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', alignItems: 'center', gap: 16, padding: '12px 16px', minHeight: 54 }}>
+                <div style={{ fontSize: 15, color: 'var(--text-2)' }}>{fmtSessionDate(s.date)}</div>
+                <div className="num" style={{ fontSize: 19, fontWeight: 700, color: 'var(--text)', textAlign: 'right' }}>
+                  {s.top ? `${fmtWeight(s.top.weight_kg, unit, { withUnit: false })} × ${s.top.reps}` : '—'}
+                </div>
+                <div className="num" style={{ fontSize: 17, color: 'var(--text-3)', minWidth: 86, textAlign: 'right' }}>{fmtVolume(s.volume, unit)}</div>
               </div>
-              <div style={{ flex: 1, padding: '12px 14px', borderRight: '1px solid #1a1a1a' }}>
-                <div style={{ fontSize: 13, color: '#fff', fontWeight: 600 }}>{s.maxWeight} kg</div>
-              </div>
-              <div style={{ flex: 1, padding: '12px 14px' }}>
-                <div style={{ fontSize: 13, color: '#22c55e', fontWeight: 500 }}>{Math.round(s.volume).toLocaleString()}</div>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
 

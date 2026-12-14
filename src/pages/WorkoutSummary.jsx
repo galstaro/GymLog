@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.jsx'
 import { completeWorkout } from '../lib/completion.js'
 import MilestoneCelebration from '../components/MilestoneCelebration.jsx'
+import { useUnit } from '../hooks/useUnit.js'
+import { fmtWeight, fmtVolume } from '../lib/units.js'
 
 function fmt(s) {
   if (!s) return '0:00'
@@ -10,8 +12,8 @@ function fmt(s) {
 }
 
 const MSGS = [
-  'Crushed it! 💪', 'Beast mode activated 🔥', 'Every rep counts 🏅',
-  "That's how it's done! ⚡", 'Progress never stops 🚀',
+  'Logged and saved. Nice work.', 'Another one in the books.', 'Consistency wins. See you next time.',
+  'Done. Recover well.', 'That counts toward your week.',
 ]
 
 export default function WorkoutSummary() {
@@ -24,6 +26,7 @@ export default function WorkoutSummary() {
   const [msg] = useState(() => MSGS[Math.floor(Math.random() * MSGS.length)])
   const [offline, setOffline] = useState(false)
 
+  const unit = useUnit()
   const { workoutId, duration, exerciseSummary = [] } = state || {}
   const done = exerciseSummary.filter(e => e.doneSets > 0)
   const totalSets = done.reduce((s, e) => s + e.doneSets, 0)
@@ -56,15 +59,7 @@ export default function WorkoutSummary() {
   }
 
   return (
-    <div style={{ flex: 1, background: '#0a0a0a', minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '0 20px 52px', overflowY: 'auto' }}>
-
-      {/* Radial glow bg */}
-      <div style={{
-        position: 'fixed', top: '12%', left: '50%', transform: 'translateX(-50%)',
-        width: 360, height: 360, borderRadius: '50%',
-        background: 'radial-gradient(circle, rgba(34,197,94,.2) 0%, transparent 65%)',
-        pointerEvents: 'none', animation: 'glowPulse 2.5s ease-in-out infinite',
-      }} />
+    <div style={{ flex: 1, background: 'var(--bg)', minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '0 20px 52px', overflowY: 'auto' }}>
 
       {/* Trophy */}
       <div style={{ fontSize: 92, marginTop: 60, marginBottom: 18, animation: 'popIn .65s cubic-bezier(.34,1.56,.64,1) forwards', position: 'relative', zIndex: 1 }}>
@@ -72,10 +67,10 @@ export default function WorkoutSummary() {
       </div>
 
       {/* Title */}
-      <div style={{ fontSize: 32, fontWeight: 800, color: '#fff', letterSpacing: -1, textAlign: 'center', marginBottom: 8, animation: 'fadeUp .5s ease .15s both', position: 'relative', zIndex: 1 }}>
-        Workout Complete!
+      <div style={{ fontSize: 32, fontWeight: 800, color: 'var(--text)', letterSpacing: -1, textAlign: 'center', marginBottom: 8, animation: 'fadeUp .5s ease .15s both', position: 'relative', zIndex: 1 }}>
+        Workout complete
       </div>
-      <div style={{ fontSize: 15, color: '#555', marginBottom: 36, fontWeight: 500, animation: 'fadeUp .5s ease .25s both' }}>
+      <div style={{ fontSize: 15, color: 'var(--text-3)', marginBottom: 36, fontWeight: 500, animation: 'fadeUp .5s ease .25s both' }}>
         {msg}
       </div>
 
@@ -90,30 +85,30 @@ export default function WorkoutSummary() {
         {[
           { label: 'Duration',   value: fmt(duration) },
           { label: 'Exercises',  value: done.length },
-          { label: 'Sets Done',  value: totalSets },
-          { label: 'Volume',     value: `${totalVolume.toLocaleString()} kg` },
+          { label: 'Sets',  value: totalSets },
+          { label: 'Volume',     value: fmtVolume(totalVolume, unit) },
         ].map(s => (
-          <div key={s.label} style={{ background: '#131313', borderRadius: 16, border: '1px solid #1e1e1e', padding: '18px 16px', textAlign: 'center' }}>
-            <div style={{ fontSize: 28, fontWeight: 800, color: '#22c55e', letterSpacing: -1, lineHeight: 1 }}>{s.value}</div>
-            <div style={{ fontSize: 11, color: '#444', marginTop: 6, textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600 }}>{s.label}</div>
+          <div key={s.label} style={{ background: 'var(--surface)', borderRadius: 16, border: '1px solid var(--line)', padding: '18px 16px', textAlign: 'center' }}>
+            <div className="num" style={{ fontSize: 34, fontWeight: 700, color: 'var(--text)', lineHeight: 1 }}>{s.value}</div>
+            <div style={{ fontSize: 13, color: 'var(--text-3)', marginTop: 6, fontWeight: 500 }}>{s.label}</div>
           </div>
         ))}
       </div>
 
       {/* Exercise breakdown */}
       {done.length > 0 && (
-        <div style={{ width: '100%', maxWidth: 360, marginBottom: 30, borderRadius: 14, overflow: 'hidden', border: '1px solid #1a1a1a', animation: 'fadeUp .5s ease .45s both' }}>
+        <div style={{ width: '100%', maxWidth: 360, marginBottom: 30, borderRadius: 14, overflow: 'hidden', border: '1px solid var(--line)', animation: 'fadeUp .5s ease .45s both' }}>
           {done.map((e, i) => (
             <div key={i} style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              padding: '13px 16px', background: '#111',
-              borderTop: i > 0 ? '1px solid #1a1a1a' : 'none',
+              padding: '13px 16px', background: 'var(--surface)',
+              borderTop: i > 0 ? '1px solid var(--line)' : 'none',
             }}>
-              <span style={{ fontSize: 14, fontWeight: 700, color: '#ddd' }}>{e.name}</span>
+              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{e.name}</span>
               <div>
-                <span style={{ fontSize: 13, color: '#555', fontWeight: 500 }}>{e.doneSets} set{e.doneSets !== 1 ? 's' : ''}</span>
+                <span style={{ fontSize: 13, color: 'var(--text-3)', fontWeight: 500 }}>{e.doneSets} set{e.doneSets !== 1 ? 's' : ''}</span>
                 {e.maxWeight > 0 && (
-                  <span style={{ fontSize: 13, color: '#22c55e', fontWeight: 600, marginLeft: 8 }}>{e.maxWeight} kg</span>
+                  <span style={{ fontSize: 13, color: 'var(--green)', fontWeight: 600, marginLeft: 8 }}>{fmtWeight(e.maxWeight, unit)}</span>
                 )}
               </div>
             </div>
@@ -125,15 +120,15 @@ export default function WorkoutSummary() {
       <div style={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', gap: 10, animation: 'fadeUp .5s ease .55s both' }}>
         <button onClick={() => navigate('/')} style={{
           width: '100%', padding: 17, borderRadius: 16, fontSize: 16, fontWeight: 800,
-          background: '#22c55e', color: '#000', minHeight: 58,
-          boxShadow: '0 0 30px rgba(34,197,94,.4), 0 4px 20px rgba(0,0,0,.5)',
+          background: 'var(--green)', color: 'var(--green-ink)', minHeight: 58,
+          boxShadow: 'none',
         }}>
           Back to Home
         </button>
         {workoutId && (
           <button onClick={() => navigate(`/workout/${workoutId}`)} style={{
             width: '100%', padding: 14, borderRadius: 16, fontSize: 14, fontWeight: 600,
-            background: 'transparent', color: '#444', border: '1px solid #1e1e1e', minHeight: 50,
+            background: 'transparent', color: 'var(--text-3)', border: '1px solid var(--line)', minHeight: 50,
           }}>
             View Details
           </button>

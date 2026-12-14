@@ -1,66 +1,60 @@
-import Stepper from './Stepper.jsx'
+import NumField from './NumField.jsx'
+import { toDisplay, fromDisplay } from '../../lib/units.js'
 
-export default function SetRow({ set, index, onLog, onAdjust, onUndo }) {
+export const SET_GRID = '30px minmax(0,1fr) 76px 64px 44px'
+
+export default function SetRow({ set, index, prev, unit, onLog, onUndo, onChange, onUsePrev }) {
+  const done = set.done
+  const prevText = prev ? `${toDisplay(prev.weight_kg, unit)} × ${prev.reps}` : '—'
   return (
     <div style={{
-      display: 'grid', gridTemplateColumns: '26px 1fr 1fr 46px',
-      alignItems: 'center', padding: '8px 12px',
-      borderTop: '1px solid var(--border-s)',
-      minHeight: 62,
-      background: set.done ? 'rgba(34,197,94,.06)' : 'transparent',
+      display: 'grid', gridTemplateColumns: SET_GRID, columnGap: 8,
+      alignItems: 'center', padding: '6px 12px', minHeight: 58,
+      background: done ? (set.pr ? 'var(--amber-tint)' : 'var(--green-tint)') : 'transparent',
+      transition: 'background-color .2s',
     }}>
-      <span style={{ fontSize: 13, color: 'var(--hint)', fontWeight: 700 }}>{index + 1}</span>
+      <span className="num" style={{ fontSize: 18, fontWeight: 700, color: done ? 'var(--text)' : 'var(--text-3)', textAlign: 'center' }}>
+        {set.pr ? '★' : index + 1}
+      </span>
 
-      {set.done ? (
-        <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--text2)' }}>{set.weight}</span>
-      ) : (
-        <Stepper
-          value={set.weight || 0}
-          onDec={() => onAdjust('weight', -1)}
-          onInc={() => onAdjust('weight', 1)}
-          color="var(--text2)"
-        />
-      )}
+      <button
+        onClick={onUsePrev}
+        disabled={!prev || done}
+        aria-label={prev ? `Use previous: ${prevText}` : 'No previous set'}
+        className="num"
+        style={{ fontSize: 16, color: 'var(--text-3)', textAlign: 'left', minHeight: 44, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+      >
+        {prevText}
+      </button>
 
-      {set.done ? (
-        <span style={{ fontSize: 18, fontWeight: 800, color: '#4ade80', textShadow: '0 0 10px rgba(74,222,128,.4)' }}>{set.reps}</span>
-      ) : (
-        <Stepper
-          value={set.reps || 0}
-          onDec={() => onAdjust('reps', -1)}
-          onInc={() => onAdjust('reps', 1)}
-          color="#22c55e"
-        />
-      )}
+      <NumField
+        decimal label={`Set ${index + 1} weight`} disabled={done}
+        value={toDisplay(set.weight, unit)}
+        onChange={v => onChange('weight', fromDisplay(v, unit))}
+      />
+      <NumField
+        label={`Set ${index + 1} reps`} disabled={done}
+        value={set.reps}
+        onChange={v => onChange('reps', v)}
+      />
 
-      {set.done ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, justifySelf: 'end' }}>
-          {set.pr && (
-            <span style={{ fontSize: 14, lineHeight: 1 }} title="Personal Record">🏆</span>
-          )}
-          <button onClick={onUndo} aria-label="Undo this set" title="Tap to undo" style={{
-            width: 36, height: 36, borderRadius: 10,
-            background: 'linear-gradient(135deg,#22c55e,#4ade80)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: `0 0 ${set.pr ? '18px' : '12px'} rgba(34,197,94,${set.pr ? '.7' : '.4'})`,
-          }}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <path d="M2.5 8l4 4 7-7" stroke="#000" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-        </div>
-      ) : (
-        <button onClick={onLog} aria-label={`Log set ${index + 1}`} style={{
-          width: 36, height: 36, borderRadius: 10,
-          border: '1.5px solid rgba(34,197,94,.25)',
-          background: 'rgba(34,197,94,.08)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', justifySelf: 'end',
-        }}>
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-            <path d="M2.5 8l4 4 7-7" stroke="#22c55e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-      )}
+      <button
+        onClick={done ? onUndo : onLog}
+        disabled={!done && !set.reps}
+        aria-label={done ? `Undo set ${index + 1}` : `Log set ${index + 1}`}
+        style={{
+          width: 44, height: 44, borderRadius: 12, justifySelf: 'end',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: done ? (set.pr ? 'var(--amber)' : 'var(--green)') : 'var(--surface3)',
+          color: done ? 'var(--green-ink)' : 'var(--text-2)',
+          opacity: !done && !set.reps ? 0.5 : 1,
+          animation: done ? 'setDone .3s ease' : 'none',
+        }}
+      >
+        <svg width="20" height="20" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M2.5 8.5l3.5 3.5 7.5-8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
     </div>
   )
 }

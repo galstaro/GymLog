@@ -1,14 +1,17 @@
-export default function StuckBanner({ name, weight }) {
+import { fmtWeight, toDisplay } from '../../lib/units.js'
+
+// Same top weight three sessions in a row → nudge a small jump.
+export default function StuckBanner({ weight, unit }) {
+  const step = unit === 'lb' ? 5 : 2.5
+  const next = toDisplay(weight, unit) + step
   return (
-    <div style={{ background: '#1f1800', border: '1px solid #ba7517', borderRadius: 14, padding: '12px 16px', marginBottom: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-        <span style={{ fontSize: 16 }}>⚡</span>
-        <span style={{ fontSize: 14, color: '#EF9F27', fontWeight: 700 }}>
-          {name} stuck at {weight} kg for 3 weeks
-        </span>
-      </div>
-      <div style={{ fontSize: 12, color: '#ba7517', paddingLeft: 24, fontWeight: 500 }}>
-        Try {(weight + 2.5).toFixed(1)} kg × 5 reps this session →
+    <div role="note" style={{ background: 'var(--amber-tint)', borderRadius: 12, padding: '10px 12px', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }}>
+        <path d="M2 12l4-4 3 3 5-6" stroke="var(--amber)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><path d="M10 5h4v4" stroke="var(--amber)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <div style={{ fontSize: 14, lineHeight: 1.35 }}>
+        <div style={{ color: 'var(--amber)', fontWeight: 700 }}>Same top weight 3 sessions running</div>
+        <div style={{ color: 'var(--text-2)' }}>Try {next} {unit} for 5 reps today — {fmtWeight(weight, unit)} is ready to move.</div>
       </div>
     </div>
   )

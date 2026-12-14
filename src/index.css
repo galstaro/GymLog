@@ -2,45 +2,74 @@
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+/*
+  GymLog design tokens
+  — Dark "rubber floor" neutrals with a hint of green, never pure black.
+  — One accent (brand green) reserved for actions and progress. Amber = records.
+  — Text tiers all pass WCAG AA on --surface (text-3 ≥ 4.5:1).
+  — Numbers use Barlow Condensed: weights, reps and timers read like plate markings.
+*/
 :root {
-  --bg: #060608;
-  --surface: #0e0e12;
-  --surface2: #13131a;
-  --border: #1c1c26;
-  --border-s: #18181f;
-  --border-d: #252530;
-  --green: #22c55e;
-  --neon: #4ade80;
-  --green-dk: #0a1f10;
-  --green-glow: rgba(34,197,94,.35);
-  --green-glow2: rgba(34,197,94,.15);
-  --text: #ffffff;
-  --text2: #e2e2e8;
-  --muted: #8888a0;
-  --hint: #4a4a60;
-  --disabled: #35353f;
-  --warn-bg: #1a1200;
-  --warn-bd: #ba7517;
-  --warn-tx: #f59e0b;
+  --bg: #0d100f;
+  --surface: #161a18;
+  --surface2: #1d221f;
+  --surface3: #252b28;
+  --line: #2a302d;
+  --line-soft: #202522;
+
+  --text: #f1f4f2;
+  --text-2: #b4bcb7;
+  --text-3: #858f89;
+
+  --green: #2edb72;
+  --green-ink: #06210f;      /* text on green */
+  --green-tint: rgba(46,219,114,.12);
+  --green-line: rgba(46,219,114,.32);
+  --amber: #ffb224;
+  --amber-tint: rgba(255,178,36,.12);
+  --red: #ff6b6b;
+  --red-tint: rgba(255,107,107,.12);
+
+  --r-card: 18px;
+  --r-ctl: 12px;
+
+  --font-num: 'Barlow Condensed', 'SF Pro Display', system-ui, sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, system-ui, sans-serif;
+
+  /* legacy names kept so older screens inherit the new palette */
+  --border: var(--line);
+  --border-s: var(--line-soft);
+  --border-d: var(--line);
+  --neon: var(--green);
+  --text2: var(--text-2);
+  --muted: var(--text-2);
+  --hint: var(--text-3);
+  --disabled: #5c655f;
+  --green-dk: #0c2416;
+  --warn-bg: var(--amber-tint);
+  --warn-bd: rgba(255,178,36,.35);
+  --warn-tx: var(--amber);
 
   /* layout */
-  --nav-h: 64px;
+  --nav-h: 60px;
   --inset-top: env(safe-area-inset-top, 0px);
   --inset-bottom: env(safe-area-inset-bottom, 0px);
-  --page-pb: calc(var(--nav-h) + var(--inset-bottom) + 12px);
+  --page-pb: calc(var(--nav-h) + var(--inset-bottom) + 16px);
 }
 
 html {
   height: 100%;
-  /* fallback for browsers without dvh support */
   height: 100dvh;
   background: var(--bg);
 }
 body {
   height: 100%;
   min-height: 100dvh;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
   background: var(--bg);
   color: var(--text);
@@ -49,25 +78,85 @@ body {
 #root {
   min-height: 100%;
   min-height: 100dvh;
-  max-width: 430px;
+  max-width: 480px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   padding-top: var(--inset-top);
 }
 
-button { cursor: pointer; border: none; font-family: inherit; background: transparent; }
+button { cursor: pointer; border: none; font-family: inherit; background: transparent; color: inherit; }
+button:disabled { cursor: default; }
 input, textarea { font-family: inherit; }
 input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+input[type=number] { -moz-appearance: textfield; }
 
-/* ── Animations ────────────────────────────────────────── */
+:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 6px; }
+
+/* ── Type ───────────────────────────────────────────────── */
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.title { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.section-title { font-size: 17px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
+.meta { font-size: 13px; color: var(--text-3); }
+
+/* ── Surfaces ───────────────────────────────────────────── */
+.card { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--r-card); }
+.list { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--r-card); overflow: hidden; }
+.list > * + * { border-top: 1px solid var(--line-soft); }
+
+/* ── Buttons ────────────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 18px; border-radius: var(--r-ctl);
+  font-size: 15px; font-weight: 700; letter-spacing: -0.01em;
+  transition: transform .08s ease, background-color .15s ease, opacity .15s;
+}
+.btn:active:not(:disabled) { transform: scale(.98); }
+.btn:disabled { opacity: .45; }
+.btn-primary { background: var(--green); color: var(--green-ink); }
+.btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--line); }
+.btn-ghost { color: var(--text-2); }
+.btn-danger { background: var(--red-tint); color: var(--red); }
+.btn-lg { min-height: 58px; font-size: 17px; border-radius: 16px; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; white-space: nowrap;
+  min-height: 38px; padding: 0 14px; border-radius: 999px;
+  font-size: 14px; font-weight: 600; color: var(--text);
+  background: var(--surface2); border: 1px solid var(--line);
+}
+
+.icon-btn {
+  width: 40px; height: 40px; border-radius: 999px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text-2); background: var(--surface2); border: 1px solid var(--line);
+}
+
+/* ── Sheets ─────────────────────────────────────────────── */
+.sheet-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; animation: fade .18s ease; }
+.sheet {
+  width: 100%; max-width: 480px; margin: 0 auto; background: var(--surface);
+  border-radius: 22px 22px 0 0; border-top: 1px solid var(--line);
+  padding: 10px 20px calc(24px + var(--inset-bottom));
+  animation: slideUp .26s cubic-bezier(.32,.72,0,1);
+}
+.sheet-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+
+/* ── Animations (motion only in response to the user) ─── */
 @keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes popIn { 0% { transform: scale(0); opacity: 0; } 70% { transform: scale(1.18); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
-@keyframes glowPulse { 0%,100% { opacity: .3; } 50% { opacity: .8; } }
-@keyframes neonPulse { 0%,100% { box-shadow: 0 0 20px var(--green-glow), 0 0 40px rgba(34,197,94,.15); } 50% { box-shadow: 0 0 35px var(--green-glow), 0 0 70px rgba(34,197,94,.25); } }
-@keyframes shimmer { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
-@keyframes slideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes popIn { 0% { transform: scale(0); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes setDone { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
 @keyframes confettiFall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(105vh) rotate(720deg); opacity: 0; } }
-@keyframes cardEntrance { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes cardEntrance { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* kept as no-ops so old inline references don't break */
+@keyframes glowPulse { from {} to {} }
+@keyframes neonPulse { from {} to {} }
+@keyframes shimmer { from {} to {} }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

@@ -13,9 +13,9 @@ import MilestonesPage from './pages/MilestonesPage.jsx'
 function Protected({ children }) {
   const { user, loading } = useAuth()
   if (loading) return (
-    <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20, background: '#0a0a0a' }}>
-      <span style={{ fontSize: 24, fontWeight: 800, color: '#fff', letterSpacing: -0.5 }}>GymLog</span>
-      <div style={{ width: 28, height: 28, border: '2px solid #1e1e1e', borderTopColor: '#22c55e', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
+    <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20, background: 'var(--bg)' }}>
+      <span style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)', letterSpacing: -0.5 }}>GymLog</span>
+      <div style={{ width: 28, height: 28, border: '2px solid var(--line)', borderTopColor: 'var(--green)', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
     </div>
   )
   if (!user) return <Navigate to="/login" replace />

@@ -4,18 +4,16 @@ export default function VolBadge({ current, prev, complete = true }) {
   if (!prev || !current) return null
   const pct = ((current - prev) / prev * 100)
   if (pct < 0 && !complete) return null
-  if (Math.abs(pct) < 0.5) return !complete ? null : (
-    <span style={{ fontSize: 11, padding: '3px 9px', borderRadius: 20, background: '#1e1e1e', border: '1px solid #2a2a2a', color: '#555', fontWeight: 600 }}>Same</span>
-  )
-  const up = pct > 0
+  if (Math.abs(pct) < 0.5 && !complete) return null
+  const tone = Math.abs(pct) < 0.5 ? 'same' : pct > 0 ? 'up' : 'down'
+  const styles = {
+    up: { color: 'var(--green)', background: 'var(--green-tint)' },
+    down: { color: 'var(--red)', background: 'var(--red-tint)' },
+    same: { color: 'var(--text-2)', background: 'var(--surface2)' },
+  }[tone]
   return (
-    <span style={{
-      fontSize: 11, padding: '3px 9px', borderRadius: 20,
-      background: up ? 'rgba(34,197,94,.12)' : 'rgba(255,68,68,.08)',
-      border: `1px solid ${up ? 'rgba(34,197,94,.3)' : 'rgba(255,68,68,.2)'}`,
-      color: up ? '#22c55e' : '#ff6666', fontWeight: 600,
-    }}>
-      {up ? '+' : ''}{pct.toFixed(1)}% volume
+    <span className="num" title="Volume compared with last time" style={{ fontSize: 15, fontWeight: 700, padding: '2px 8px', borderRadius: 8, minHeight: 28, display: 'inline-flex', alignItems: 'center', ...styles }}>
+      {tone === 'same' ? 'Same volume' : `${pct > 0 ? '+' : ''}${pct.toFixed(0)}% volume`}
     </span>
   )
 }

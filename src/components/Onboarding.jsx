@@ -47,7 +47,7 @@ export default function Onboarding({ onDone }) {
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex: 100,
-      background: '#0a0a0a',
+      background: 'var(--bg)',
       display: 'flex', flexDirection: 'column',
       animation: 'fadeIn .25s ease',
     }}>
@@ -55,7 +55,7 @@ export default function Onboarding({ onDone }) {
       <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '18px 20px 0' }}>
         <button
           onClick={onDone}
-          style={{ fontSize: 13, color: '#555', fontWeight: 600, background: 'none', padding: '6px 10px' }}
+          style={{ fontSize: 13, color: 'var(--text-3)', fontWeight: 600, background: 'none', padding: '6px 10px' }}
         >
           Skip
         </button>
@@ -70,10 +70,10 @@ export default function Onboarding({ onDone }) {
         animation: 'fadeUp .35s ease',
       }}>
         <div style={{ marginBottom: 36 }}>{slide.icon}</div>
-        <div style={{ fontSize: 26, fontWeight: 800, color: '#fff', marginBottom: 14, letterSpacing: -0.5, maxWidth: 320 }}>
+        <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--text)', marginBottom: 14, letterSpacing: -0.5, maxWidth: 320 }}>
           {slide.title}
         </div>
-        <div style={{ fontSize: 15, color: '#888', lineHeight: 1.55, maxWidth: 320 }}>
+        <div style={{ fontSize: 15, color: 'var(--text-2)', lineHeight: 1.55, maxWidth: 320 }}>
           {slide.body}
         </div>
       </div>
@@ -85,7 +85,7 @@ export default function Onboarding({ onDone }) {
             key={idx}
             style={{
               width: idx === i ? 22 : 6, height: 6, borderRadius: 3,
-              background: idx === i ? '#22c55e' : '#2a2a2a',
+              background: idx === i ? 'var(--green)' : 'var(--surface3)',
               transition: 'all .25s',
             }}
           />
@@ -99,9 +99,9 @@ export default function Onboarding({ onDone }) {
           style={{
             width: '100%', padding: '18px 0', borderRadius: 16,
             fontSize: 16, fontWeight: 800, letterSpacing: -0.2,
-            background: 'linear-gradient(135deg, #22c55e 0%, #4ade80 100%)',
-            color: '#000', border: 'none',
-            boxShadow: '0 0 28px rgba(34,197,94,.35), 0 4px 16px rgba(0,0,0,.4)',
+            background: 'var(--green)',
+            color: 'var(--green-ink)', border: 'none',
+            boxShadow: 'none',
           }}
         >
           {last ? 'Get started' : 'Next'}
