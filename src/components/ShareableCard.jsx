@@ -1,4 +1,5 @@
 import { forwardRef } from 'react'
+import Logo from './Logo.jsx'
 
 function fmt(s) {
   if (!s) return '0 min'
@@ -52,10 +53,7 @@ const ShareableCard = forwardRef(function ShareableCard({ heroStat, stats, displ
         display: 'flex', alignItems: 'center', gap: 7,
         marginBottom: 'auto',
       }}>
-        <img src="/icons/icon-192.png" alt="GymLog" style={{ width: 24, height: 24, borderRadius: 6 }} />
-        <span style={{ fontSize: 14, fontWeight: 800, color: '#4ade80', letterSpacing: -0.3 }}>
-          GymLog
-        </span>
+        <Logo size={26} color="#f1f4f2" />
       </div>
 
       {/* Hero stat — vertically centered */}

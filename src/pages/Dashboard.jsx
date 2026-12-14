@@ -13,6 +13,7 @@ import { flushWithTimeout, pendingCount } from '../lib/syncQueue.js'
 import { processPendingCompletions } from '../lib/completion.js'
 import { listTemplates, hasActiveWorkout } from '../lib/templates.js'
 import SyncBadge from '../components/SyncBadge.jsx'
+import Logo from '../components/Logo.jsx'
 
 const ONBOARDED_KEY = 'gymlog-onboarded'
 
@@ -267,7 +268,7 @@ export default function Dashboard() {
       {/* Top bar */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px 18px' }}>
         <div>
-          <div style={{ fontFamily: 'Pacifico, cursive', fontSize: 26, color: 'var(--green)', lineHeight: 1.5 }}>GymLog</div>
+          <Logo size={30} />
           <div style={{ fontSize: 15, color: 'var(--text-2)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>{greeting}, {name}</span>
             <SyncBadge />
