@@ -46,7 +46,7 @@ export default function MilestonesPage() {
   return (
     <div style={{ flex: 1, paddingBottom: 'var(--page-pb)', background: 'var(--bg)' }}>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 16px 8px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 16px 20px' }}>
         <button
           onClick={() => navigate(-1)}
           style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
@@ -56,7 +56,7 @@ export default function MilestonesPage() {
           </svg>
         </button>
         <div>
-          <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--text)', letterSpacing: -0.5 }}>Milestones</div>
+          <h1 className="title">Milestones</h1>
           <div style={{ fontSize: 12, color: 'var(--hint)', marginTop: 1 }}>
             {unlocked === null ? '…' : `${unlockedCount} / ${MILESTONES.length} unlocked`}
           </div>

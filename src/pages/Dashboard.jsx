@@ -266,10 +266,10 @@ export default function Dashboard() {
     <div style={{ flex: 1, paddingBottom: 'var(--page-pb)', background: 'var(--bg)' }}>
 
       {/* Top bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px 18px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 20px 26px' }}>
         <div>
           <Logo size={30} />
-          <div style={{ fontSize: 15, color: 'var(--text-2)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ fontSize: 16, color: 'var(--text-2)', marginTop: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>{greeting}, {name}</span>
             <SyncBadge />
           </div>

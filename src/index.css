@@ -96,7 +96,7 @@ input[type=number] { -moz-appearance: textfield; }
 
 /* ── Type ───────────────────────────────────────────────── */
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
-.title { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.title { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; color: var(--text); }
 .section-title { font-size: 17px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
 .meta { font-size: 13px; color: var(--text-3); }
 

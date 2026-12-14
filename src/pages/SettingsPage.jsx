@@ -94,13 +94,13 @@ export default function SettingsPage() {
     <div style={{ flex: 1, paddingBottom: 'var(--page-pb)', background: 'var(--bg)' }}>
 
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 20px 16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 16px 24px' }}>
         <button onClick={() => navigate(-1)} style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--surface2)', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
             <path d="M10 3L5 8l5 5" stroke="#666" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--text)', letterSpacing: -0.5 }}>Settings</div>
+        <h1 className="title">Settings</h1>
       </div>
 
       {/* Profile section */}

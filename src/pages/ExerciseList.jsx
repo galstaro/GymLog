@@ -30,8 +30,8 @@ export default function ExerciseList() {
   return (
     <div style={{ flex: 1, paddingBottom: 'var(--page-pb)' }}>
       {/* Header */}
-      <div style={{ padding: '16px 16px 12px' }}>
-        <div style={{ fontSize: 20, fontWeight: 500, color: 'var(--text)' }}>Exercises</div>
+      <div style={{ padding: '20px 20px 16px' }}>
+        <h1 className="title">Exercises</h1>
         <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 1 }}>Tap to view progress</div>
       </div>
 

@@ -169,12 +169,12 @@ export default function ExerciseProgress() {
 
   return (
     <div style={{ flex: 1, paddingBottom: 'var(--page-pb)', background: 'var(--bg)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px 18px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 16px 24px' }}>
         <button onClick={() => navigate(-1)} className="icon-btn" aria-label="Back">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3L5 8l5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
         <div style={{ minWidth: 0 }}>
-          <h1 className="title" style={{ fontSize: 24 }}>{exercise?.name}</h1>
+          <h1 className="title">{exercise?.name}</h1>
           <div className="meta" style={{ textTransform: 'capitalize' }}>{exercise?.muscle_group}</div>
         </div>
       </div>

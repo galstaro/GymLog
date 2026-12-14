@@ -179,7 +179,7 @@ export default function WorkoutDetail() {
   return (
     <div style={{ flex: 1, paddingBottom: 'var(--page-pb)' }}>
       {/* Top bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 16px 12px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 16px 24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button onClick={() => navigate(-1)} style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--surface2)', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -188,7 +188,7 @@ export default function WorkoutDetail() {
           </button>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div style={{ fontSize: 17, fontWeight: 500, color: 'var(--text)' }}>Workout</div>
+              <h1 className="title" style={{ fontSize: 24 }}>Workout</h1>
               {isFullBody && (
                 <span style={{
                   fontSize: 10, fontWeight: 700, color: 'var(--green)',
