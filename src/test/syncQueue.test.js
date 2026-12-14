@@ -45,6 +45,15 @@ describe('syncQueue', () => {
     expect(q.pendingCount()).toBe(0)
   })
 
+  it('still syncs after a flush on an empty queue (app start)', async () => {
+    const q = await fresh()
+    await q.flush()            // dashboard opens, nothing queued
+    q.enqueue({ table: 'sets', action: 'upsert', values: { id: 's1' } })
+    await q.flush()
+    expect(calls.map(c => c.values?.id)).toEqual(['s1'])
+    expect(q.pendingCount()).toBe(0)
+  })
+
   it('keeps ops when offline and survives an app restart', async () => {
     nextResult = () => ({ error: { message: 'TypeError: Failed to fetch', code: '' } })
     let q = await fresh()

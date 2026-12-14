@@ -84,29 +84,31 @@ async function run(op) {
   }
 }
 
+async function drain() {
+  while (queue.length) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+    const op = queue[0]
+    const error = await run(op)
+    if (error && isTransient(error)) return
+    if (error) {
+      // Permanent failure (constraint, RLS…). Don't let one bad op block every later one.
+      console.error('[sync] dropping op', op.table, op.action, error)
+      captureException(new Error(`sync ${op.table} ${op.action}: ${error.message}`), { op, error })
+    }
+    queue = queue.filter(o => o.qid !== op.qid)
+    save()
+  }
+}
+
 /** Push queued ops to Supabase in order. Resolves once the queue is empty or a network error stops it. */
 export function flush() {
   if (flushing) return flushing
-  flushing = (async () => {
-    try {
-      while (queue.length) {
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) return
-        const op = queue[0]
-        const error = await run(op)
-        if (error && isTransient(error)) return
-        if (error) {
-          // Permanent failure (constraint, RLS…). Don't let one bad op block every later one.
-          console.error('[sync] dropping op', op.table, op.action, error)
-          captureException(new Error(`sync ${op.table} ${op.action}: ${error.message}`), { op, error })
-        }
-        queue = queue.filter(o => o.qid !== op.qid)
-        save()
-      }
-    } finally {
-      flushing = null
-    }
-  })()
-  return flushing
+  // Clear the lock in a separate step: with an empty queue drain() finishes synchronously,
+  // and a `finally` inside it would run before `flushing` is even assigned — leaving it stuck.
+  const p = drain()
+  flushing = p
+  p.finally(() => { if (flushing === p) flushing = null })
+  return p
 }
 
 /** Flush, but give up waiting after `ms` (the queue keeps trying in the background). */
