@@ -64,37 +64,37 @@ function Chart({ sessions, metric }) {
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', display: 'block' }}>
       <defs>
         <linearGradient id="ag2" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#2edb72" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#2edb72" stopOpacity="0" />
+          <stop offset="0%" stopColor="var(--green)" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="var(--green)" stopOpacity="0" />
         </linearGradient>
       </defs>
 
       {/* Grid */}
       {gridLevels.map((g, i) => (
         <g key={i}>
-          <line x1={padL} y1={g.y} x2={W - padR} y2={g.y} stroke="#3a3a3c" strokeWidth="0.5" />
-          <text x={padL - 5} y={g.y + 3.5} fill="#98989f" fontSize="10" textAnchor="end" fontFamily="ui-rounded, -apple-system, system-ui">{g.w}</text>
+          <line x1={padL} y1={g.y} x2={W - padR} y2={g.y} stroke="var(--surface3)" strokeWidth="0.5" />
+          <text x={padL - 5} y={g.y + 3.5} fill="var(--text-3)" fontSize="10" textAnchor="end" fontFamily="ui-rounded, -apple-system, system-ui">{g.w}</text>
         </g>
       ))}
 
       {/* X labels */}
       {xLabels.map((l, i) => (
-        <text key={i} x={Math.max(padL + 4, Math.min(l.x, W - padR - 12))} y={H - 5} fill="#98989f" fontSize="10" textAnchor="middle">{l.label}</text>
+        <text key={i} x={Math.max(padL + 4, Math.min(l.x, W - padR - 12))} y={H - 5} fill="var(--text-3)" fontSize="10" textAnchor="middle">{l.label}</text>
       ))}
 
       {/* Area fill */}
       <path d={areaD} fill="url(#ag2)" />
 
       {/* Line */}
-      <polyline points={pts.join(' ')} fill="none" stroke="#2edb72" strokeWidth="2.2" strokeLinejoin="round" />
+      <polyline points={pts.join(' ')} fill="none" stroke="var(--green)" strokeWidth="2.2" strokeLinejoin="round" />
 
       {/* Dots */}
       {sessions.map((s, i) => {
         const isPR = s === prSession
         return (
           <circle key={i} cx={px(s)} cy={py(s)}
-            r={isPR ? 5.5 : 3.5} fill="#2edb72"
-            stroke={isPR ? '#1c1c1e' : 'none'} strokeWidth={isPR ? 2.5 : 0}
+            r={isPR ? 5.5 : 3.5} fill="var(--green)"
+            stroke={isPR ? 'var(--surface)' : 'none'} strokeWidth={isPR ? 2.5 : 0}
           />
         )
       })}

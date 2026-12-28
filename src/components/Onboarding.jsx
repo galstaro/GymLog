@@ -4,8 +4,8 @@ const SLIDES = [
   {
     icon: (
       <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
-        <circle cx="36" cy="36" r="34" stroke="#22c55e" strokeWidth="2" opacity="0.25" />
-        <path d="M22 36l10 10 18-20" stroke="#22c55e" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="36" cy="36" r="34" stroke="var(--green)" strokeWidth="2" opacity="0.25" />
+        <path d="M22 36l10 10 18-20" stroke="var(--green)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     ),
     title: 'Welcome to GymLog',
@@ -14,10 +14,10 @@ const SLIDES = [
   {
     icon: (
       <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
-        <rect x="10" y="22" width="52" height="28" rx="4" stroke="#22c55e" strokeWidth="2" opacity="0.4" />
-        <rect x="14" y="28" width="44" height="6" rx="1" fill="#22c55e" opacity="0.5" />
-        <rect x="14" y="38" width="28" height="6" rx="1" fill="#22c55e" />
-        <circle cx="60" cy="22" r="6" fill="#22c55e" />
+        <rect x="10" y="22" width="52" height="28" rx="4" stroke="var(--green)" strokeWidth="2" opacity="0.4" />
+        <rect x="14" y="28" width="44" height="6" rx="1" fill="var(--green)" opacity="0.5" />
+        <rect x="14" y="38" width="28" height="6" rx="1" fill="var(--green)" />
+        <circle cx="60" cy="22" r="6" fill="var(--green)" />
       </svg>
     ),
     title: 'Beat your last session',
@@ -26,12 +26,12 @@ const SLIDES = [
   {
     icon: (
       <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
-        <path d="M10 56 L24 40 L36 46 L48 28 L62 18" stroke="#22c55e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="10" cy="56" r="3" fill="#22c55e" />
-        <circle cx="24" cy="40" r="3" fill="#22c55e" />
-        <circle cx="36" cy="46" r="3" fill="#22c55e" />
-        <circle cx="48" cy="28" r="3" fill="#22c55e" />
-        <circle cx="62" cy="18" r="3" fill="#22c55e" />
+        <path d="M10 56 L24 40 L36 46 L48 28 L62 18" stroke="var(--green)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="10" cy="56" r="3" fill="var(--green)" />
+        <circle cx="24" cy="40" r="3" fill="var(--green)" />
+        <circle cx="36" cy="46" r="3" fill="var(--green)" />
+        <circle cx="48" cy="28" r="3" fill="var(--green)" />
+        <circle cx="62" cy="18" r="3" fill="var(--green)" />
       </svg>
     ),
     title: 'Watch yourself get stronger',

@@ -42,9 +42,9 @@ export default function MilestoneCelebration({ milestone, totalCount, onDismiss 
   return (
     <>
       <Confetti />
-      <div style={{
+      <div data-theme="dark" style={{
         position: 'fixed', inset: 0, zIndex: 201,
-        background: 'rgba(0,0,0,.96)',
+        background: '#000',
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         padding: '0 32px',
         animation: 'fadeUp .3s ease',

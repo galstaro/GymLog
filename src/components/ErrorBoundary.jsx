@@ -28,7 +28,7 @@ export default class ErrorBoundary extends Component {
           <p style={{ color: 'var(--red)', fontWeight: 600, margin: '0 0 8px', fontSize: 16 }}>
             Something went wrong
           </p>
-          <p style={{ color: '#6b7280', fontSize: 13, margin: '0 0 20px', textAlign: 'center', maxWidth: 280 }}>
+          <p style={{ color: 'var(--text-3)', fontSize: 13, margin: '0 0 20px', textAlign: 'center', maxWidth: 280 }}>
             {this.state.error.message}
           </p>
           <button

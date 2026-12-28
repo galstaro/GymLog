@@ -3,14 +3,16 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 /*
-  GymLog design tokens — follows Apple's Human Interface Guidelines (iOS, dark).
-  — Neutrals are the iOS dark system greys, so the app sits naturally next to system UI.
+  GymLog design tokens — follows Apple's Human Interface Guidelines (iOS, dark and light).
+  — Neutrals are the iOS system greys, so the app sits naturally next to system UI.
   — Brand green is the only tint: primary actions, selection and progress. Amber = records.
   — Type uses the iOS text styles at the default (Large) size; nothing below 11px.
   — Numbers use SF Pro Rounded on Apple devices (ui-rounded), system font elsewhere.
   — Barlow Condensed is kept for the wordmark and the share card only.
 */
-:root {
+/* Dark is the default. A part of the page that is always dark (share card, celebration, logo)
+   sets data-theme="dark" on itself. lib/theme.js puts data-theme on <html>. */
+:root, [data-theme=dark] {
   color-scheme: dark;
 
   --bg: #000000;             /* systemGroupedBackground */
@@ -34,14 +36,14 @@
   --red: #ff6961;            /* systemRed, accessible dark variant */
   --red-tint: rgba(255,105,97,.16);
 
-  --r-card: 26px;            /* iOS 26 grouped-list radius */
-  --r-ctl: 14px;
+  --elevated: #111113;       /* full-height sheets */
+  --selected: #636366;       /* thumb of a segmented control */
+  --tab-on: rgba(255,255,255,.12);
+  --faint: rgba(235,235,245,.3);   /* chevrons, sheet handle */
+  --bg-soft: rgba(0,0,0,.85);      /* halfway through the fade behind the tab bar */
+  --shadow: 0 6px 24px rgba(0,0,0,.35);
+  --selected-shadow: none;
 
-  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
-  --font-num: ui-rounded, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
-  --font-brand: 'Barlow Condensed', var(--font-ui);
-
-  /* Floating bars: the closest web content can get to Liquid Glass */
   --glass: rgba(38,38,40,.86);
   --glass-line: inset 0 0 0 .5px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.10);
 
@@ -55,6 +57,64 @@
   --warn-bg: var(--amber-tint);
   --warn-bd: rgba(255,178,36,.35);
   --warn-tx: var(--amber);
+}
+
+/* Light: iOS light greys. The bright brand green can't be read on white, so text, icons and
+   buttons use a deeper one with white on top. The logo and share card stay in brand green. */
+:root[data-theme=light] {
+  color-scheme: light;
+
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --surface2: #e5e5ea;
+  --surface3: #d1d1d6;
+  --fill: rgba(118,118,128,.12);
+  --line: rgba(60,60,67,.29);
+  --line-soft: rgba(60,60,67,.29);
+
+  --text: #000000;
+  --text-2: rgba(60,60,67,.88);
+  --text-3: rgba(60,60,67,.76);
+
+  --green: #0a7d3c;
+  --green-ink: #ffffff;
+  --green-tint: rgba(10,125,60,.12);
+  --green-line: rgba(10,125,60,.4);
+  --amber: #9a5700;
+  --amber-tint: rgba(255,178,36,.2);
+  --red: #c9000f;
+  --red-tint: rgba(201,0,15,.1);
+
+  --elevated: #f2f2f7;
+  --selected: #ffffff;
+  --selected-shadow: 0 1px 4px rgba(0,0,0,.16);
+  --tab-on: rgba(118,118,128,.16);
+  --faint: rgba(60,60,67,.35);
+  --bg-soft: rgba(242,242,247,.85);
+  --shadow: 0 4px 20px rgba(0,0,0,.12);
+
+  --glass: rgba(255,255,255,.88);
+  --glass-line: inset 0 0 0 .5px rgba(0,0,0,.08);
+
+  /* legacy names used by a few older components */
+  --border: var(--line);
+  --border-s: var(--line);
+  --border-d: var(--line);
+  --muted: var(--text-2);
+  --hint: var(--text-3);
+  --disabled: rgba(60,60,67,.5);
+  --warn-bg: var(--amber-tint);
+  --warn-bd: rgba(154,87,0,.35);
+  --warn-tx: var(--amber);
+}
+
+:root {
+  --r-card: 26px;            /* iOS 26 grouped-list radius */
+  --r-ctl: 14px;
+
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  --font-num: ui-rounded, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  --font-brand: 'Barlow Condensed', var(--font-ui);
 
   /* layout */
   --inset-top: max(12px, env(safe-area-inset-top, 0px));   /* 12px: see .status-fill */
@@ -70,6 +130,7 @@ html {
   height: 100dvh;
   background: var(--bg);
 }
+[data-theme=dark] { color: var(--text); }
 body {
   height: 100%;
   min-height: 100dvh;
@@ -116,7 +177,7 @@ input[type=number] { -moz-appearance: textfield; }
 
 /* iOS 26+ blurs the top of installed web apps unless a fixed, opaque, full-width box taller
    than 10px sits there. Keep it above the nav bar and free of opacity/backdrop-filter. */
-.status-fill { position: fixed; z-index: 45; top: 0; left: 0; right: 0; height: var(--inset-top); background-color: #000; pointer-events: none; }
+.status-fill { position: fixed; z-index: 45; top: 0; left: 0; right: 0; height: var(--inset-top); background-color: var(--bg); pointer-events: none; }
 
 /* ── Navigation bar ─────────────────────────────────────── */
 .navbar {
@@ -130,7 +191,7 @@ input[type=number] { -moz-appearance: textfield; }
 /* Scroll-edge effect: only appears once content is actually under the bar */
 .navbar::before {
   content: ''; position: absolute; inset: 0 0 -14px; pointer-events: none;
-  background: linear-gradient(#000 calc(100% - 20px), transparent);
+  background: linear-gradient(var(--bg) calc(100% - 20px), transparent);
   opacity: 0; transition: opacity .18s ease;
 }
 .navbar[data-scrolled=true]::before { opacity: 1; }
@@ -142,7 +203,7 @@ input[type=number] { -moz-appearance: textfield; }
 
 /* ── Glass controls ─────────────────────────────────────── */
 .glass {
-  background: var(--glass); box-shadow: var(--glass-line), 0 6px 24px rgba(0,0,0,.35);
+  background: var(--glass); box-shadow: var(--glass-line), var(--shadow);
   -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
 }
 .icon-btn {
@@ -154,7 +215,7 @@ input[type=number] { -moz-appearance: textfield; }
 .tab-scrim {
   position: fixed; z-index: 44; left: 0; right: 0; bottom: 0; pointer-events: none;
   height: calc(var(--nav-h) + var(--nav-gap) + 24px);
-  background: linear-gradient(transparent, rgba(0,0,0,.85) 55%, #000);
+  background: linear-gradient(transparent, var(--bg-soft) 55%, var(--bg));
 }
 .tabbar {
   position: fixed; z-index: 50; left: 21px; right: 21px; bottom: var(--nav-gap);
@@ -166,7 +227,7 @@ input[type=number] { -moz-appearance: textfield; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   font-size: 11px; line-height: 13px; font-weight: 500; transition: background-color .2s ease;
 }
-.tab[aria-current=page] { background: rgba(255,255,255,.12); color: var(--green); font-weight: 600; }
+.tab[aria-current=page] { background: var(--tab-on); color: var(--green); font-weight: 600; }
 
 /* ── Grouped lists ──────────────────────────────────────── */
 .card, .list { background: var(--surface); border-radius: var(--r-card); }
@@ -208,7 +269,7 @@ button.row:active, a.row:active { background: var(--surface2); }
   min-height: 36px; padding: 0 16px; border-radius: 999px; text-transform: capitalize;
   font-size: 15px; font-weight: 500; color: var(--text); background: var(--fill);
 }
-.chip[aria-pressed=true] { background: var(--text); color: #000; font-weight: 600; }
+.chip[aria-pressed=true] { background: var(--text); color: var(--bg); font-weight: 600; }
 
 .segmented { display: flex; padding: 3px; border-radius: 999px; background: var(--fill); }
 .segmented > button {
@@ -216,7 +277,7 @@ button.row:active, a.row:active { background: var(--surface2); }
   font-size: 15px; font-weight: 500; color: var(--text); white-space: nowrap;
   transition: background-color .2s ease;
 }
-.segmented > [aria-selected=true], .segmented > [aria-checked=true] { background: #636366; font-weight: 600; }
+.segmented > [aria-selected=true], .segmented > [aria-checked=true] { background: var(--selected); box-shadow: var(--selected-shadow); font-weight: 600; }
 
 /* ── Fields ─────────────────────────────────────────────── */
 .field { width: 100%; min-height: 50px; padding: 0 16px; border: 0; border-radius: var(--r-ctl); background: var(--fill); color: var(--text); font-size: 17px; outline: none; }
@@ -231,7 +292,7 @@ button.row:active, a.row:active { background: var(--surface2); }
   border-radius: 34px; padding: 8px 20px 20px;
   animation: slideUp .32s cubic-bezier(.32,.72,0,1);
 }
-.sheet-handle { width: 36px; height: 5px; border-radius: 3px; background: rgba(235,235,245,.3); margin: 0 auto 16px; }
+.sheet-handle { width: 36px; height: 5px; border-radius: 3px; background: var(--faint); margin: 0 auto 16px; }
 .sheet-actions { display: flex; flex-direction: column; gap: 10px; }
 
 .spinner { width: 24px; height: 24px; border: 2.5px solid var(--fill); border-top-color: var(--text-2); border-radius: 50%; animation: spin .7s linear infinite; }
@@ -250,7 +311,8 @@ button.row:active, a.row:active { background: var(--surface2); }
   .glass { background: var(--surface2); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
-  :root { --text-2: #fff; --text-3: rgba(235,235,245,.85); --line: rgba(160,160,165,.9); }
+  :root, [data-theme=dark] { --text-2: #fff; --text-3: rgba(235,235,245,.85); --line: rgba(160,160,165,.9); }
+  :root[data-theme=light] { --text-2: #000; --text-3: rgba(0,0,0,.8); --line: rgba(60,60,67,.7); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

@@ -30,7 +30,7 @@ export default function TemplateEditor({ user, title, initialName = '', initialR
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(0,0,0,.5)', display: 'flex', flexDirection: 'column', animation: 'fade .18s ease' }}>
       <div onClick={onClose} style={{ flex: 'none', height: 'calc(var(--inset-top) + 10px)' }} />
-      <div role="dialog" aria-modal="true" aria-label={title} style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: 480, margin: '0 auto', display: 'flex', flexDirection: 'column', background: '#111113', borderRadius: '34px 34px 0 0', overflow: 'hidden', animation: 'slideUp .32s cubic-bezier(.32,.72,0,1)' }}>
+      <div role="dialog" aria-modal="true" aria-label={title} style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: 480, margin: '0 auto', display: 'flex', flexDirection: 'column', background: 'var(--elevated)', borderRadius: '34px 34px 0 0', overflow: 'hidden', animation: 'slideUp .32s cubic-bezier(.32,.72,0,1)' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', padding: '14px 16px 12px' }}>
           <button onClick={onClose} className="bar-btn" style={{ background: 'var(--fill)', justifySelf: 'start' }}>Cancel</button>
           <span className="headline">{title}</span>

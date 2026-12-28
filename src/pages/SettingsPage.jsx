@@ -10,6 +10,8 @@ import { listTemplates, templatePlan, saveTemplate, updateTemplate, deleteTempla
 import { exportWorkoutsCsv } from '../lib/exportCsv.js'
 import { flushWithTimeout, pendingCount } from '../lib/syncQueue.js'
 import { setUnit } from '../lib/units.js'
+import { useTheme } from '../hooks/useTheme.js'
+import { setTheme, canChooseTheme } from '../lib/theme.js'
 import { useUnit } from '../hooks/useUnit.js'
 import { requestPermission, hasPermission } from '../lib/notifications.js'
 
@@ -27,6 +29,7 @@ export default function SettingsPage() {
   const [exportMsg, setExportMsg] = useState('')
   const [signOutWarn, setSignOutWarn] = useState(false)
   const unit = useUnit()
+  const theme = useTheme()
   const [remindersOn, setRemindersOn] = useState(() => { try { return hasPermission() } catch { return false } })
 
   useEffect(() => {
@@ -145,6 +148,16 @@ export default function SettingsPage() {
             ))}
           </div>
         </div>
+        {canChooseTheme() && (
+          <div className="row">
+            <span className="row-main">Appearance</span>
+            <div role="radiogroup" aria-label="Appearance" className="segmented" style={{ width: 216, margin: '-3px 0' }}>
+              {[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([id, label]) => (
+                <button key={id} role="radio" aria-checked={theme === id} style={{ padding: 0 }} onClick={() => setTheme(id)}>{label}</button>
+              ))}
+            </div>
+          </div>
+        )}
         {remindersOn
           ? <div className="row"><span className="row-main">Reminders</span><span className="row-value">On</span></div>
           : <button className="row" onClick={enableReminders}><span className="row-main">Reminders</span><span style={{ color: 'var(--green)' }}>Turn On</span></button>}

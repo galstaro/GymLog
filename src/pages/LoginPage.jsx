@@ -75,7 +75,7 @@ export default function LoginPage() {
           onClick={handleGoogle}
           disabled={googleLoading || loading}
           className="btn"
-          style={{ width: '100%', background: '#fff', color: '#1f1f1f', marginBottom: 16 }}
+          style={{ width: '100%', background: '#fff', color: '#1f1f1f', boxShadow: 'inset 0 0 0 .5px var(--line)', marginBottom: 16 }}
         >
           {googleLoading ? (
             <div style={{ width: 18, height: 18, border: '2px solid var(--text)', borderTopColor: 'var(--text-3)', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
@@ -120,16 +120,14 @@ export default function LoginPage() {
 
           {error && (
             <div style={{
-              fontSize: 15, color: '#ff6b6b', padding: '10px 14px',
-              background: 'rgba(255,68,68,.08)', borderRadius: 14,
-              border: '1px solid rgba(255,68,68,.15)',
+              fontSize: 15, color: 'var(--red)', padding: '10px 14px',
+              background: 'var(--red-tint)', borderRadius: 14,
             }}>{error}</div>
           )}
           {success && (
             <div style={{
               fontSize: 15, color: 'var(--green)', padding: '10px 14px',
-              background: 'rgba(34,197,94,.08)', borderRadius: 14,
-              border: '1px solid rgba(34,197,94,.2)',
+              background: 'var(--green-tint)', borderRadius: 14,
             }}>{success}</div>
           )}
 

@@ -3,7 +3,7 @@
 
 export function LogoMark({ size = 40, radius = 0.22, style }) {
   return (
-    <span aria-hidden="true" style={{
+    <span aria-hidden="true" data-theme="dark" style={{
       width: size, height: size, borderRadius: size * radius, background: 'var(--green)',
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, ...style,
     }}>

@@ -81,7 +81,7 @@ export default function WorkoutShareModal({ shareData, onContinue }) {
   }
 
   return (
-    <div style={{
+    <div data-theme="dark" style={{
       position: 'fixed', inset: 0, zIndex: 100,
       background: '#000',
       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
@@ -132,7 +132,7 @@ export default function WorkoutShareModal({ shareData, onContinue }) {
           ) : (
             <>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <path d="M10 2l4 4-4 4M14 6H6a4 4 0 000 8h2" stroke="#000" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M10 2l4 4-4 4M14 6H6a4 4 0 000 8h2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               Share
             </>

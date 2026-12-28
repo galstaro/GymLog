@@ -6,7 +6,7 @@ const S = ({ size = 20, children, ...p }) => (
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }} {...p}>{children}</svg>
 )
 
-export const ChevronRight = () => <S size={14} strokeWidth="3" style={{ color: 'rgba(235,235,245,.3)', flexShrink: 0 }}><path d="M8 4l8 8-8 8" /></S>
+export const ChevronRight = () => <S size={14} strokeWidth="3" style={{ color: 'var(--faint)', flexShrink: 0 }}><path d="M8 4l8 8-8 8" /></S>
 export const BackIcon = () => <S size={22} strokeWidth="2.4"><path d="M15 4l-8 8 8 8" /></S>
 export const SearchIcon = () => <S size={18} strokeWidth="2.2"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" /></S>
 export const PlusIcon = p => <S strokeWidth="2.6" {...p}><path d="M12 5v14M5 12h14" /></S>

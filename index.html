@@ -15,6 +15,17 @@
     <!-- PWA -->
     <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#000000" />
+    <!-- Set the theme before first paint so light mode doesn't flash black. Same rules as src/lib/theme.js -->
+    <script>
+      (function () {
+        var c = null
+        try { c = localStorage.getItem('gymlog_theme') } catch (e) {}
+        var native = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()
+        var light = !native && (c === 'light' || (c !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches))
+        document.documentElement.dataset.theme = light ? 'light' : 'dark'
+        if (light) document.querySelector('meta[name=theme-color]').content = '#f2f2f7'
+      })()
+    </script>
 
     <!-- iOS PWA -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
