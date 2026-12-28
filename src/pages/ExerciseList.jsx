@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth.jsx'
 import { useUnit } from '../hooks/useUnit.js'
 import { fmtWeight } from '../lib/units.js'
 import BottomNav from '../components/BottomNav.jsx'
+import { searchExercises } from '../lib/exerciseSearch.js'
 import Sparkline from '../components/Sparkline.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import { ChevronRight, SearchIcon } from '../components/icons.jsx'
@@ -71,10 +72,7 @@ export default function ExerciseList() {
     })
   }, [user])
 
-  const visible = exercises.filter(e =>
-    (filter === 'all' || e.muscle_group === filter) &&
-    e.name.toLowerCase().includes(query.trim().toLowerCase())
-  )
+  const visible = searchExercises(exercises.filter(e => filter === 'all' || e.muscle_group === filter), query)
   const recent = visible.filter(e => latest.has(e.id))
     .sort((a, b) => latest.get(b.id).at.localeCompare(latest.get(a.id).at))
   const rest = visible.filter(e => !latest.has(e.id))

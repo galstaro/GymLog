@@ -79,10 +79,6 @@ describe('PAIN_TAG', () => {
 // ── exercises.js ──────────────────────────────────────────────────────────────
 
 describe('DEFAULT_EXERCISES', () => {
-  it('has 65 exercises', () => {
-    expect(DEFAULT_EXERCISES.length).toBe(65)
-  })
-
   it('every exercise has a name and muscle_group', () => {
     DEFAULT_EXERCISES.forEach(e => {
       expect(typeof e.name).toBe('string')

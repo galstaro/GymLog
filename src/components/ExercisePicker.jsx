@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { searchExercises, sameName } from '../lib/exerciseSearch.js'
 import { SearchIcon, PlusIcon } from './icons.jsx'
 
 const MUSCLE_GROUPS = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core']
@@ -40,6 +41,9 @@ export default function ExercisePicker({ user, onSelect, onClose, existingIds = 
 
   async function saveNew() {
     if (!newName.trim()) return
+    // Already have it: use that one, so its history stays in one place
+    const same = exercises.find(e => sameName(e.name, newName))
+    if (same) { if (existingIds.includes(same.id)) onClose(); else onSelect(same); return }
     setSaving(true)
     const { data } = await supabase.from('exercises')
       .insert({ user_id: user.id, name: newName.trim(), muscle_group: newGroup })
@@ -48,14 +52,11 @@ export default function ExercisePicker({ user, onSelect, onClose, existingIds = 
     setSaving(false)
   }
 
-  const filtered = exercises.filter(e =>
-    !existingIds.includes(e.id) && e.name.toLowerCase().includes(query.toLowerCase())
-  )
-  const recents = recentIds.map(id => exercises.find(e => e.id === id)).filter(Boolean)
-    .filter(e => !existingIds.includes(e.id))
-    .filter(e => e.name.toLowerCase().includes(query.toLowerCase()))
-  const recentSet = new Set(recents.map(e => e.id))
-  const others = filtered.filter(e => !recentSet.has(e.id))
+  const searching = !!query.trim()
+  const available = exercises.filter(e => !existingIds.includes(e.id))
+  const recents = searching ? [] : recentIds.map(id => available.find(e => e.id === id)).filter(Boolean)
+  // Searching: one list, best match first. Browsing: recent ones, then everything A to Z.
+  const others = searching ? searchExercises(available, query) : available.filter(e => !recents.includes(e))
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex, background: 'rgba(0,0,0,.5)', display: 'flex', flexDirection: 'column', animation: 'fade .18s ease' }}>
@@ -94,7 +95,7 @@ export default function ExercisePicker({ user, onSelect, onClose, existingIds = 
               ) : (
                 <>
                   {recents.length > 0 && <Section title="Recent" items={recents} onSelect={onSelect} />}
-                  {others.length > 0 && <Section title={recents.length > 0 ? 'All exercises' : 'Exercises'} items={others} onSelect={onSelect} />}
+                  {others.length > 0 && <Section title={searching ? 'Results' : recents.length > 0 ? 'All exercises' : 'Exercises'} items={others} onSelect={onSelect} />}
                   {recents.length + others.length === 0 && (
                     <div style={{ textAlign: 'center', padding: '48px 32px 0' }}>
                       <div className="section-title">{query.trim() ? 'No Results' : 'No Exercises Yet'}</div>
@@ -118,7 +119,10 @@ function Section({ title, items, onSelect }) {
       <div className="list">
         {items.map(ex => (
           <button key={ex.id} className="row" onClick={() => onSelect(ex)}>
-            <span className="row-main ellipsis">{ex.name}</span>
+            <span className="row-main">
+              <span style={{ display: 'block' }}>{ex.name}</span>
+              {ex.via && <span className="row-sub">Also called {ex.via}</span>}
+            </span>
             <span className="row-value" style={{ fontSize: 15, textTransform: 'capitalize' }}>{ex.muscle_group}</span>
           </button>
         ))}

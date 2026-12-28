@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { DEFAULT_EXERCISES } from '../lib/exercises'
+import { missingDefaults, copyCandidates, removableCopies } from '../lib/exercises'
 import { setUser as setSentryUser } from '../lib/sentry.js'
 import { adoptUnit } from '../lib/units.js'
 
@@ -35,31 +35,39 @@ async function ensureExercises(userId) {
   if (ensuredUsers.has(userId)) return
   ensuredUsers.add(userId)
 
-  const { data } = await supabase
+  const { data: existing, error } = await supabase
     .from('exercises')
-    .select('id, name')
+    .select('id, name, created_at')
     .eq('user_id', userId)
-    .order('id', { ascending: true })
+  // A failed load is not an empty list. Treating it as one would add a second copy of everything.
+  if (error || !existing) { ensuredUsers.delete(userId); return }
 
-  const existing = data || []
-
-  // Insert any default exercises that don't exist yet (handles new additions)
-  const existingNames = new Set(existing.map(e => e.name))
-  const missing = DEFAULT_EXERCISES.filter(e => !existingNames.has(e.name))
+  const missing = missingDefaults(existing)
   if (missing.length > 0) {
     await supabase.from('exercises').insert(missing.map(e => ({ ...e, user_id: userId })))
   }
 
-  // Dedup: keep lowest id per name
-  const seen = new Map()
-  const toDelete = []
-  for (const ex of existing) {
-    if (seen.has(ex.name)) toDelete.push(ex.id)
-    else seen.set(ex.name, ex.id)
-  }
+  const candidates = copyCandidates(existing)
+  if (!candidates.length) return
+  const used = await findUsed(userId, candidates.map(e => e.id))
+  const toDelete = used ? removableCopies(existing, used) : []
   if (toDelete.length > 0) {
     await supabase.from('exercises').delete().in('id', toDelete)
   }
+}
+
+/** Which of these exercises have sets, sit in a template, or appear in data still on this device. Null if unsure. */
+async function findUsed(userId, ids) {
+  const [templates, ...sets] = await Promise.all([
+    supabase.from('workout_templates').select('exercise_ids').eq('user_id', userId),
+    ...ids.map(id => supabase.from('sets').select('id').eq('exercise_id', id).limit(1)),
+  ])
+  if (templates.error || sets.some(r => r.error || !r.data)) return null
+  const used = new Set((templates.data || []).flatMap(t => t.exercise_ids || []))
+  let local = ''
+  try { local = Object.values(localStorage).join() } catch { return null }
+  ids.forEach((id, i) => { if (sets[i].data.length || local.includes(id)) used.add(id) })
+  return used
 }
 
 export async function signUp(email, password) {
