@@ -16,13 +16,16 @@ import ExerciseBlock from '../components/workout/ExerciseBlock.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import Sheet from '../components/Sheet.jsx'
 import { ListIcon, PlusIcon } from '../components/icons.jsx'
-import { listTemplates } from '../lib/templates.js'
+import { listTemplates, templatePlan } from '../lib/templates.js'
+import { groupSessions, suggestNext, carryWeight } from '../lib/progression.js'
 
 const REST_NOTIF_ID = 1001
 
 const ACTIVE_KEY = 'gymlog_active_workout'
 let lid = 0
-const mkSet = (w = 0, r = 0) => ({ lid: ++lid, weight: w, reps: r, done: false, pr: false })
+// plannedWeight: what we suggested, so a change on one set can carry to the rest
+const mkSet = (w = 0, r = 0) => ({ lid: ++lid, weight: w, plannedWeight: w, reps: r, done: false, pr: false })
+const blankSets = target => Array.from({ length: target?.sets || 1 }, () => mkSet(0, target?.reps || 0))
 
 export default function WorkoutLogger() {
   const { user } = useAuth()
@@ -62,8 +65,8 @@ export default function WorkoutLogger() {
     } catch { /* ignore corrupt data */ }
     // Starting from a template / "repeat": load once the signed-in user is known.
     // Otherwise just show the start screen; the clock starts with the first exercise.
-    if (location.state?.exerciseIds?.length) {
-      pendingTemplateRef.current = location.state.exerciseIds
+    if (location.state?.plan?.length) {
+      pendingTemplateRef.current = location.state.plan
       setStarting(true)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,9 +74,9 @@ export default function WorkoutLogger() {
 
   useEffect(() => {
     if (!user || !pendingTemplateRef.current) return
-    const ids = pendingTemplateRef.current
+    const plan = pendingTemplateRef.current
     pendingTemplateRef.current = null
-    loadTemplate(ids)
+    loadTemplate(plan)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
 
@@ -81,13 +84,15 @@ export default function WorkoutLogger() {
     if (user) listTemplates(user.id).then(setTemplates)
   }, [user])
 
-  async function loadTemplate(ids) {
+  // plan: [{ exercise_id, sets, reps }]; sets and reps may be null (older templates)
+  async function loadTemplate(plan) {
     setStarting(true)
-    const { data } = await supabase.from('exercises').select('*').in('id', ids)
+    const { data } = await supabase.from('exercises').select('*').in('id', plan.map(p => p.exercise_id))
     setStarting(false)
     if (!data) return
     const byId = Object.fromEntries(data.map(e => [e.id, e]))
-    for (const id of ids) if (byId[id]) await addExercise(byId[id])
+    // Every card appears at once, in order; each fills in as its history arrives
+    for (const p of plan) if (byId[p.exercise_id]) addExercise(byId[p.exercise_id], p)
   }
 
   // Workout-duration timer
@@ -137,55 +142,38 @@ export default function WorkoutLogger() {
     return id
   }
 
-  async function checkStuck(userId, exerciseId) {
-    const { data } = await supabase.from('sets').select('weight_kg, workout_id')
-      .eq('user_id', userId).eq('exercise_id', exerciseId)
-      .order('created_at', { ascending: false }).limit(60)
-    if (!data?.length) return null
-    const byWorkout = {}
-    for (const s of data) {
-      if (!byWorkout[s.workout_id]) byWorkout[s.workout_id] = []
-      byWorkout[s.workout_id].push(s.weight_kg)
-    }
-    const sessions = Object.values(byWorkout).map(arr => Math.max(...arr))
-    if (sessions.length >= 3 && sessions[0] === sessions[1] && sessions[1] === sessions[2]) return { weight: sessions[0] }
-    return null
-  }
-
-  async function addExercise(exercise) {
+  async function addExercise(exercise, target) {
     setPickerOpen(false)
     if (startRef.current === null) startRef.current = Date.now()
-    setBlocks(prev => [...prev, { exercise, sets: [mkSet()], lastSets: [], prevVolume: 0, stuck: null, rest: getRest(exercise.id) }])
+    setBlocks(prev => [...prev, { exercise, sets: blankSets(target), lastSets: [], prevVolume: 0, rest: getRest(exercise.id) }])
 
-    const [lastRes, stuckInfo, histRes] = await Promise.all([
-      supabase.from('sets').select('weight_kg, reps, workout_id')
+    const [lastRes, histRes] = await Promise.all([
+      supabase.from('sets').select('weight_kg, reps, workout_id, set_number, created_at')
         .eq('user_id', user.id).eq('exercise_id', exercise.id)
-        .order('created_at', { ascending: false }).limit(30),
-      checkStuck(user.id, exercise.id),
+        .order('created_at', { ascending: false }).limit(80),
       supabase.from('sets').select('weight_kg, reps')
         .eq('user_id', user.id).eq('exercise_id', exercise.id)
         .order('weight_kg', { ascending: false }).limit(1000),
     ])
 
-    const allSets = lastRes.data || []
-    let lastSets = [], prefillW = 0, prefillR = 0, prevVolume = 0
-
-    if (allSets.length) {
-      const lastWid = allSets[0].workout_id
-      lastSets = allSets.filter(s => s.workout_id === lastWid)
-      const lastSet = lastSets[lastSets.length - 1]
-      prefillW = lastSet.weight_kg
-      prefillR = lastSet.reps
-      prevVolume = lastSets.reduce((sum, s) => sum + s.weight_kg * s.reps, 0)
-    }
+    const sessions = groupSessions((lastRes.data || []).filter(s => s.workout_id !== workoutIdRef.current))
+    const lastSets = sessions[0]?.sets || []
+    const prevVolume = lastSets.reduce((sum, s) => sum + s.weight_kg * s.reps, 0)
+    const suggestion = suggestNext({ sessions, unit, targetReps: target?.reps, setCount: target?.sets })
 
     // If history couldn't load (offline) leave best undefined so we don't fake PRs.
     const best = histRes.error ? undefined : bestOf(histRes.data)
 
-    setBlocks(prev => prev.map(b => b.exercise.id === exercise.id
-      ? { ...b, lastSets, prevVolume, stuck: stuckInfo, best, sets: [mkSet(prefillW, prefillR)] }
-      : b
-    ))
+    setBlocks(prev => prev.map(b => {
+      if (b.exercise.id !== exercise.id) return b
+      // Don't overwrite anything typed or logged while the history was loading
+      const untouched = b.sets.every(s => !s.done && !s.weight && s.reps === (target?.reps || 0))
+      return {
+        ...b, lastSets, prevVolume, best,
+        suggestion: suggestion && { kind: suggestion.kind, headline: suggestion.headline, reason: suggestion.reason, unit },
+        sets: untouched && suggestion ? suggestion.sets.map(s => mkSet(s.weight, s.reps)) : b.sets,
+      }
+    }))
   }
 
   async function logSet(bi, si) {
@@ -200,7 +188,7 @@ export default function WorkoutLogger() {
     setBlocks(prev => prev.map((b, i) => i !== bi ? b : {
       ...b,
       best: b.best ? withSet(b.best, weight, set.reps) : b.best,
-      sets: b.sets.map((s, j) => j !== si ? s : { ...s, id: setId, done: true, pr: isPR }),
+      sets: carryWeight(b.sets.map((s, j) => j !== si ? s : { ...s, weight, id: setId, done: true, pr: isPR }), si),
     }))
     enqueue({
       table: 'sets', action: 'upsert', tag: workoutId,
@@ -314,7 +302,6 @@ export default function WorkoutLogger() {
   //       sets: newSets,
   //       lastSets: [],
   //       prevVolume: 0,
-  //       stuck: null,
   //     }
   //   }))
   // }
@@ -338,7 +325,7 @@ export default function WorkoutLogger() {
           maxWeight: doneSets.length > 0 ? Math.max(...doneSets.map(s => parseFloat(s.weight) || 0)) : 0,
           volume: doneSets.reduce((sum, s) => sum + (parseFloat(s.weight) || 0) * (parseInt(s.reps) || 0), 0),
         }
-      })
+      }).filter(e => e.doneSets > 0)
 
       const newPRs = blocks.flatMap(b => {
         const doneSets = b.sets.filter(s => s.pr)
@@ -402,10 +389,11 @@ export default function WorkoutLogger() {
 
   const existingIds = blocks.map(b => b.exercise.id)
   const canFinish = blocks.length > 0 && !finishing
+  const setCount = blocks.reduce((n, b) => n + b.sets.length, 0)
   const doneCount = blocks.reduce((n, b) => n + b.sets.filter(x => x.done).length, 0)
 
   const picker = pickerOpen && (
-    <ExercisePicker user={user} existingIds={existingIds} onSelect={addExercise} onClose={() => setPickerOpen(false)} />
+    <ExercisePicker user={user} existingIds={existingIds} onSelect={ex => addExercise(ex)} onClose={() => setPickerOpen(false)} />
   )
 
   // Nothing added yet: a calm start screen, no clock running
@@ -426,7 +414,7 @@ export default function WorkoutLogger() {
               <h2 className="group-header">Templates</h2>
               <div className="list">
                 {templates.map(t => (
-                  <button key={t.id} className="row" onClick={() => loadTemplate(t.exercise_ids)}>
+                  <button key={t.id} className="row" onClick={() => loadTemplate(templatePlan(t))}>
                     <span style={{ color: 'var(--green)', display: 'flex' }}><ListIcon /></span>
                     <span className="row-main ellipsis">{t.name}</span>
                     <span className="row-value" style={{ fontSize: 15 }}>{t.exercise_ids.length} exercise{t.exercise_ids.length === 1 ? '' : 's'}</span>
@@ -450,11 +438,12 @@ export default function WorkoutLogger() {
         <div style={{ minWidth: 0 }}>
           <div className="num" role="timer" aria-label="Elapsed time" style={{ fontSize: 28, lineHeight: '34px', fontWeight: 700 }}>{fmtTime(elapsed)}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="meta">{doneCount} set{doneCount === 1 ? '' : 's'} logged</span>
+            <span className="meta">{doneCount} of {setCount} set{setCount === 1 ? '' : 's'}</span>
             <SyncBadge />
           </div>
         </div>
         <button onClick={finish} disabled={!canFinish} className="btn btn-primary" style={{ minHeight: 44 }}>{finishing ? 'Saving…' : 'Finish'}</button>
+        <div className="workout-progress" aria-hidden="true"><div style={{ transform: `scaleX(${setCount ? doneCount / setCount : 0})` }} /></div>
       </header>
 
       {/* Exercises */}

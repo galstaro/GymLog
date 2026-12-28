@@ -11,7 +11,7 @@ import { computeStreakStatus, isStreakBroken, maybeNotifyStreak } from '../lib/s
 import { getLocalDateStr, workoutTitle } from '../lib/workoutHelpers.js'
 import { flushWithTimeout, pendingCount } from '../lib/syncQueue.js'
 import { processPendingCompletions } from '../lib/completion.js'
-import { listTemplates, hasActiveWorkout } from '../lib/templates.js'
+import { listTemplates, templatePlan, hasActiveWorkout } from '../lib/templates.js'
 import SyncBadge from '../components/SyncBadge.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import Sheet from '../components/Sheet.jsx'
@@ -153,19 +153,19 @@ export default function Dashboard() {
       const wSets = (recentSets || []).filter(s => s.workout_id === w.id)
       const exMap = new Map()
       for (const s of wSets) if (!exMap.has(s.exercise_id)) exMap.set(s.exercise_id, s.exercises)
-      const exerciseIds = [...exMap.keys()]
+      const plan = [...exMap.keys()].map(id => ({ exercise_id: id, sets: wSets.filter(s => s.exercise_id === id).length }))
       const exData = [...exMap.values()].filter(Boolean)
-      const exerciseCount = exerciseIds.length
+      const exerciseCount = plan.length
       const volume = wSets.reduce((sum, s) => sum + s.weight_kg * s.reps, 0)
       const title = w.notes || workoutTitle(exData)
-      return { ...w, exerciseCount, exerciseIds, volume, title }
+      return { ...w, exerciseCount, plan, volume, title }
     })
 
     const streakStatus = computeStreakStatus(settings, workoutsThisWeek)
     const longestStreak = settings.longest_streak || 0
 
     const templates = await listTemplates(user.id)
-    const lastWithExercises = recentWorkouts.find(w => w.exerciseIds.length > 0)
+    const lastWithExercises = recentWorkouts.find(w => w.plan.length > 0)
 
     setData({ goal: goal ?? 3, workoutsThisWeek, weekDays, weekVolume, recentWorkouts, streakStatus, longestStreak, settings, templates, lastWorkout: lastWithExercises })
 
@@ -205,9 +205,9 @@ export default function Dashboard() {
     setData(d => d ? { ...d, streakStatus: { ...d.streakStatus, state: 'normal', currentStreak: 0 } } : d)
   }
 
-  function startFrom(exerciseIds) {
+  function startFrom(plan) {
     if (hasActiveWorkout()) { navigate('/workout/active'); return }
-    navigate('/workout/active', { state: { exerciseIds } })
+    navigate('/workout/active', { state: { plan } })
   }
 
   if (!data) return (
@@ -220,8 +220,8 @@ export default function Dashboard() {
   const name = user?.user_metadata?.full_name?.split(' ')[0] || user?.email?.split('@')[0] || 'there'
   const live = hasActiveWorkout()
   const startOptions = live ? [] : [
-    ...(data.lastWorkout ? [{ key: 'last', icon: <RepeatIcon />, title: data.lastWorkout.title, sub: 'Repeat last workout', ids: data.lastWorkout.exerciseIds }] : []),
-    ...data.templates.map(t => ({ key: t.id, icon: <ListIcon />, title: t.name, sub: 'Template', ids: t.exercise_ids })),
+    ...(data.lastWorkout ? [{ key: 'last', icon: <RepeatIcon />, title: data.lastWorkout.title, sub: 'Repeat last workout', plan: data.lastWorkout.plan }] : []),
+    ...data.templates.map(t => ({ key: t.id, icon: <ListIcon />, title: t.name, sub: 'Template', plan: templatePlan(t) })),
   ]
 
   return (
@@ -261,13 +261,13 @@ export default function Dashboard() {
           <h2 className="group-header">Start from</h2>
           <div className="list">
             {startOptions.map(o => (
-              <button key={o.key} className="row" onClick={() => startFrom(o.ids)}>
+              <button key={o.key} className="row" onClick={() => startFrom(o.plan)}>
                 <span style={{ color: 'var(--green)', display: 'flex' }}>{o.icon}</span>
                 <span className="row-main">
                   <span className="ellipsis" style={{ display: 'block' }}>{o.title}</span>
                   <span className="row-sub">{o.sub}</span>
                 </span>
-                <span className="row-value" style={{ fontSize: 15 }}>{o.ids.length} exercise{o.ids.length === 1 ? '' : 's'}</span>
+                <span className="row-value" style={{ fontSize: 15 }}>{o.plan.length} exercise{o.plan.length === 1 ? '' : 's'}</span>
               </button>
             ))}
           </div>

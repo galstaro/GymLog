@@ -255,3 +255,7 @@ button.row:active, a.row:active { background: var(--surface2); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Sets done so far, along the bottom edge of the workout header */
+.workout-progress { position: absolute !important; left: 16px; right: 16px; bottom: -4px; height: 4px; border-radius: 2px; background: var(--fill); overflow: hidden; }
+.workout-progress > div { height: 100%; border-radius: 2px; background: var(--green); transform-origin: left; transition: transform .35s cubic-bezier(.3,.7,.2,1); }

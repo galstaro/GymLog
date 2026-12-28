@@ -6,7 +6,7 @@ export const SET_GRID = '30px minmax(0,1fr) 76px 64px 44px'
 
 export default function SetRow({ set, index, prev, unit, onLog, onUndo, onChange, onUsePrev }) {
   const done = set.done
-  const prevText = prev ? `${toDisplay(prev.weight_kg, unit)} × ${prev.reps}` : '—'
+  const prevText = !prev ? '—' : prev.weight_kg > 0 ? `${toDisplay(prev.weight_kg, unit)} × ${prev.reps}` : `${prev.reps} reps`
   return (
     <div style={{
       display: 'grid', gridTemplateColumns: SET_GRID, columnGap: 8,

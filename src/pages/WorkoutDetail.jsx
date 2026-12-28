@@ -10,6 +10,8 @@ import { workoutTitle } from '../lib/workoutHelpers.js'
 import ExercisePicker from '../components/ExercisePicker.jsx'
 import { getMondayStr } from '../lib/streaks.js'
 import { saveTemplate, hasActiveWorkout } from '../lib/templates.js'
+import { planFromSets } from '../lib/progression.js'
+import TemplateEditor from '../components/TemplateEditor.jsx'
 import { useUnit } from '../hooks/useUnit.js'
 import { fmtWeight, fmtVolume } from '../lib/units.js'
 
@@ -79,7 +81,7 @@ export default function WorkoutDetail() {
   const [editMode, setEditMode] = useState(false)
   const [editingBlock, setEditingBlock] = useState(null) // index | null
   const [saving, setSaving] = useState(false)
-  const [templateName, setTemplateName] = useState(null) // null = closed
+  const [templateOpen, setTemplateOpen] = useState(false)
   const [templateMsg, setTemplateMsg] = useState('')
 
   useEffect(() => { if (user) load() }, [user, id])
@@ -103,18 +105,21 @@ export default function WorkoutDetail() {
     setLoading(false)
   }
 
-  const exerciseIds = blocks.map(b => b.sets[0]?.exercise_id).filter(Boolean)
+  const plan = blocks.filter(b => b.sets[0]?.exercise_id)
+    .map(b => ({ exercise_id: b.sets[0].exercise_id, name: b.exercise?.name, ...planFromSets(b.sets) }))
 
   function repeatWorkout() {
     if (hasActiveWorkout()) { navigate('/workout/active'); return }
-    navigate('/workout/active', { state: { exerciseIds } })
+    // Same exercises and set counts; the reps to aim for come from your history
+    navigate('/workout/active', { state: { plan: plan.map(p => ({ exercise_id: p.exercise_id, sets: p.sets })) } })
   }
 
-  async function submitTemplate() {
-    if (!templateName?.trim()) return
-    const ok = await saveTemplate(user.id, templateName, exerciseIds)
-    setTemplateMsg(ok ? 'Template saved. Find it under Start from on Today.' : "Couldn't save the template. Check your connection and try again.")
-    setTemplateName(null)
+  async function submitTemplate(name, rows) {
+    const ok = await saveTemplate(user.id, name, rows)
+    if (!ok) return false
+    setTemplateMsg('Template saved. Find it under Start from on Today.')
+    setTemplateOpen(false)
+    return true
   }
 
   async function deleteWorkout() {
@@ -204,11 +209,11 @@ export default function WorkoutDetail() {
         ))}
       </div>
 
-      {!editMode && exerciseIds.length > 0 && (
+      {!editMode && plan.length > 0 && (
         <div style={{ margin: '0 16px 20px' }}>
           <div style={{ display: 'flex', gap: 10 }}>
             <button onClick={repeatWorkout} className="btn btn-primary" style={{ flex: 1, padding: 0 }}>Repeat</button>
-            <button onClick={() => { setTemplateMsg(''); setTemplateName('') }} className="btn btn-secondary" style={{ flex: 1.5, padding: 0 }}>Save as Template</button>
+            <button onClick={() => { setTemplateMsg(''); setTemplateOpen(true) }} className="btn btn-secondary" style={{ flex: 1.5, padding: 0 }}>Save as Template</button>
           </div>
           {templateMsg && <div className="meta" role="status" style={{ margin: '10px 16px 0' }}>{templateMsg}</div>}
         </div>
@@ -239,18 +244,8 @@ export default function WorkoutDetail() {
         </div>
       )}
 
-      {templateName !== null && (
-        <Sheet title="Save as template" message="Start this same list of exercises any time from Today." onClose={() => setTemplateName(null)}>
-          <input
-            className="field" autoFocus value={templateName} maxLength={40}
-            onChange={e => setTemplateName(e.target.value)} onKeyDown={e => e.key === 'Enter' && submitTemplate()}
-            placeholder="Push day" aria-label="Template name" style={{ marginBottom: 16 }}
-          />
-          <div className="sheet-actions">
-            <button onClick={submitTemplate} disabled={!templateName.trim()} className="btn btn-primary">Save</button>
-            <button onClick={() => setTemplateName(null)} className="btn btn-secondary">Cancel</button>
-          </div>
-        </Sheet>
+      {templateOpen && (
+        <TemplateEditor user={user} title="New Template" initialRows={plan} onSave={submitTemplate} onClose={() => setTemplateOpen(false)} />
       )}
 
       {deleteConfirm && (

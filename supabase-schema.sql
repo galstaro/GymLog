@@ -114,7 +114,6 @@ begin
 end;
 $$;
 revoke all on function public.delete_account() from public;
-revoke execute on function public.delete_account() from anon;
 grant execute on function public.delete_account() to authenticated;
 
 -- Workout templates (added Dec 2026 — see supabase-migrations/2026-12-templates.sql)
@@ -123,6 +122,7 @@ create table if not exists public.workout_templates (
   user_id       uuid not null references auth.users(id) on delete cascade,
   name          text not null check (char_length(name) between 1 and 40),
   exercise_ids  uuid[] not null default '{}',
+  plan          jsonb not null default '[]'::jsonb,   -- [{exercise_id, sets, reps}]
   created_at    timestamptz not null default now()
 );
 alter table public.workout_templates enable row level security;

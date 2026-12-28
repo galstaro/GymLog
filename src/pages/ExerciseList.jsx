@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth.jsx'
 import { useUnit } from '../hooks/useUnit.js'
 import { fmtWeight } from '../lib/units.js'
 import BottomNav from '../components/BottomNav.jsx'
+import Sparkline from '../components/Sparkline.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import { ChevronRight, SearchIcon } from '../components/icons.jsx'
 
@@ -16,6 +17,22 @@ function fmtDay(iso) {
   if (d >= start) return 'Today'
   const sameYear = d.getFullYear() === start.getFullYear()
   return d.toLocaleDateString('en', { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) })
+}
+
+/** Best set of each session per exercise, oldest first: weight, or reps for bodyweight moves. */
+function trends(sets) {
+  const byExercise = new Map()
+  for (const s of sets) {
+    if (!byExercise.has(s.exercise_id)) byExercise.set(s.exercise_id, new Map())
+    const sessions = byExercise.get(s.exercise_id)
+    const cur = sessions.get(s.workout_id) || { weight: 0, reps: 0 }
+    sessions.set(s.workout_id, { weight: Math.max(cur.weight, s.weight_kg), reps: Math.max(cur.reps, s.reps) })
+  }
+  return new Map([...byExercise].map(([id, m]) => {
+    const list = [...m.values()].slice(0, 8).reverse()
+    const loaded = list.some(x => x.weight > 0)
+    return [id, list.map(x => loaded ? x.weight : x.reps)]
+  }))
 }
 
 /** Latest session per exercise from newest-first sets: when, and its heaviest set. */
@@ -35,6 +52,7 @@ export default function ExerciseList() {
   const unit = useUnit()
   const [exercises, setExercises] = useState([])
   const [latest, setLatest] = useState(new Map())
+  const [trend, setTrend] = useState(new Map())
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(true)
@@ -48,6 +66,7 @@ export default function ExerciseList() {
     ]).then(([ex, sets]) => {
       setExercises(ex.data || [])
       setLatest(latestSessions(sets.data || []))
+      setTrend(trends(sets.data || []))
       setLoading(false)
     })
   }, [user])
@@ -65,10 +84,11 @@ export default function ExerciseList() {
     return (
       <button key={ex.id} className="row" onClick={() => navigate(`/exercise/${ex.id}`)}>
         <span className="row-main">
-          <span className="ellipsis" style={{ display: 'block' }}>{ex.name}</span>
+          <span style={{ display: 'block' }}>{ex.name}</span>
           {l && <span className="row-sub">{fmtDay(l.at)}</span>}
         </span>
-        <span className={`row-value ${l ? 'num' : ''}`} style={l ? undefined : { fontSize: 15, textTransform: 'capitalize' }}>
+        {l && <Sparkline values={trend.get(ex.id)} />}
+        <span className={`row-value ${l ? 'num' : ''}`} style={l ? { minWidth: 92 } : { fontSize: 15, textTransform: 'capitalize' }}>
           {l ? (l.top.weight_kg > 0 ? `${fmtWeight(l.top.weight_kg, unit)} × ${l.top.reps}` : `${l.top.reps} reps`) : ex.muscle_group}
         </span>
         <ChevronRight />

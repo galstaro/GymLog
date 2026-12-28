@@ -4,7 +4,7 @@ import { SearchIcon, PlusIcon } from './icons.jsx'
 
 const MUSCLE_GROUPS = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core']
 
-export default function ExercisePicker({ user, onSelect, onClose, existingIds = [] }) {
+export default function ExercisePicker({ user, onSelect, onClose, existingIds = [], zIndex = 70 }) {
   const [exercises, setExercises] = useState([])
   const [recentIds, setRecentIds] = useState([])
   const [query, setQuery] = useState('')
@@ -58,7 +58,7 @@ export default function ExercisePicker({ user, onSelect, onClose, existingIds = 
   const others = filtered.filter(e => !recentSet.has(e.id))
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(0,0,0,.5)', display: 'flex', flexDirection: 'column', animation: 'fade .18s ease' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex, background: 'rgba(0,0,0,.5)', display: 'flex', flexDirection: 'column', animation: 'fade .18s ease' }}>
       <div onClick={onClose} style={{ flex: 'none', height: 'calc(var(--inset-top) + 10px)' }} />
       <div role="dialog" aria-modal="true" aria-label="Add exercise" style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: 480, margin: '0 auto', display: 'flex', flexDirection: 'column', background: '#111113', borderRadius: '34px 34px 0 0', overflow: 'hidden', animation: 'slideUp .32s cubic-bezier(.32,.72,0,1)' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', padding: '14px 16px 12px' }}>
@@ -97,8 +97,8 @@ export default function ExercisePicker({ user, onSelect, onClose, existingIds = 
                   {others.length > 0 && <Section title={recents.length > 0 ? 'All exercises' : 'Exercises'} items={others} onSelect={onSelect} />}
                   {recents.length + others.length === 0 && (
                     <div style={{ textAlign: 'center', padding: '48px 32px 0' }}>
-                      <div className="section-title">No Results</div>
-                      <button className="btn btn-tinted" style={{ marginTop: 16 }} onClick={() => { setCreating(true); setNewName(query) }}>Create “{query}”</button>
+                      <div className="section-title">{query.trim() ? 'No Results' : 'No Exercises Yet'}</div>
+                      <button className="btn btn-tinted" style={{ marginTop: 16 }} onClick={() => { setCreating(true); setNewName(query) }}>{query.trim() ? `Create “${query.trim()}”` : 'Create Exercise'}</button>
                     </div>
                   )}
                 </>

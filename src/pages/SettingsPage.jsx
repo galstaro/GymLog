@@ -4,8 +4,9 @@ import { useAuth, signOut } from '../hooks/useAuth.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import Sheet from '../components/Sheet.jsx'
-import { ChevronRight } from '../components/icons.jsx'
-import { listTemplates, deleteTemplate } from '../lib/templates.js'
+import TemplateEditor from '../components/TemplateEditor.jsx'
+import { ChevronRight, PlusIcon } from '../components/icons.jsx'
+import { listTemplates, templatePlan, saveTemplate, updateTemplate, deleteTemplate } from '../lib/templates.js'
 import { exportWorkoutsCsv } from '../lib/exportCsv.js'
 import { flushWithTimeout, pendingCount } from '../lib/syncQueue.js'
 import { setUnit } from '../lib/units.js'
@@ -21,6 +22,7 @@ export default function SettingsPage() {
   const [deleteInput, setDeleteInput] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [templates, setTemplates] = useState([])
+  const [editing, setEditing] = useState(null) // { id?, name, rows }
   const [exporting, setExporting] = useState(false)
   const [exportMsg, setExportMsg] = useState('')
   const [signOutWarn, setSignOutWarn] = useState(false)
@@ -57,8 +59,27 @@ export default function SettingsPage() {
     setRemindersOn(!!ok)
   }
 
-  async function removeTemplate(id) {
-    if (await deleteTemplate(id)) setTemplates(t => t.filter(x => x.id !== id))
+  async function openTemplate(t) {
+    const plan = templatePlan(t)
+    const { data } = await supabase.from('exercises').select('id, name').in('id', plan.map(p => p.exercise_id))
+    if (!data) return
+    const names = Object.fromEntries(data.map(e => [e.id, e.name]))
+    setEditing({ id: t.id, name: t.name, rows: plan.filter(p => names[p.exercise_id]).map(p => ({ ...p, name: names[p.exercise_id] })) })
+  }
+
+  async function submitTemplate(templateName, rows) {
+    const ok = editing.id ? await updateTemplate(editing.id, templateName, rows) : await saveTemplate(user.id, templateName, rows)
+    if (!ok) return false
+    setTemplates(await listTemplates(user.id))
+    setEditing(null)
+    return true
+  }
+
+  async function removeTemplate() {
+    if (!await deleteTemplate(editing.id)) return false
+    setTemplates(t => t.filter(x => x.id !== editing.id))
+    setEditing(null)
+    return true
   }
 
   async function doExport() {
@@ -131,22 +152,27 @@ export default function SettingsPage() {
       <div className="group-footer">Reminders tell you when your rest is over, and on Saturday if your streak is at risk.</div>
 
       <h2 className="group-header">Workout templates</h2>
-      {templates.length === 0 ? (
-        <div className="list"><div className="row" style={{ color: 'var(--text-3)' }}>None yet</div></div>
-      ) : (
-        <div className="list">
-          {templates.map(t => (
-            <div key={t.id} className="row">
+      <div className="list">
+        {templates.map(t => {
+          const plan = templatePlan(t)
+          const sets = plan.reduce((n, p) => n + (p.sets || 0), 0)
+          return (
+            <button key={t.id} className="row" onClick={() => openTemplate(t)}>
               <span className="row-main">
                 <span className="ellipsis" style={{ display: 'block' }}>{t.name}</span>
-                <span className="row-sub">{t.exercise_ids.length} exercise{t.exercise_ids.length === 1 ? '' : 's'}</span>
+                <span className="row-sub">{plan.length} exercise{plan.length === 1 ? '' : 's'}{sets ? `, ${sets} sets` : ''}</span>
               </span>
-              <button onClick={() => removeTemplate(t.id)} aria-label={`Delete template ${t.name}`} style={{ color: 'var(--red)', minHeight: 44, padding: '0 4px', margin: '-6px 0' }}>Delete</button>
-            </div>
-          ))}
-        </div>
+              <ChevronRight />
+            </button>
+          )
+        })}
+        <button className="row" style={{ color: 'var(--green)' }} onClick={() => setEditing({ name: '', rows: [] })}><PlusIcon size={18} /> New Template</button>
+      </div>
+      <div className="group-footer">You can also open a past workout and choose Save as Template.</div>
+      {editing && (
+        <TemplateEditor user={user} title={editing.id ? 'Edit Template' : 'New Template'} initialName={editing.name} initialRows={editing.rows}
+          onSave={submitTemplate} onDelete={editing.id ? removeTemplate : undefined} onClose={() => setEditing(null)} />
       )}
-      <div className="group-footer">To make a template, open a past workout and choose Save as Template.</div>
 
       <h2 className="group-header">Your data</h2>
       <div className="list">

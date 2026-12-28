@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Sheet from '../Sheet.jsx'
 import { MoreIcon, TimerIcon, PlusIcon } from '../icons.jsx'
 import VolBadge from './VolBadge.jsx'
-import StuckBanner from './StuckBanner.jsx'
+import Suggestion from './Suggestion.jsx'
 import SetRow, { SET_GRID } from './SetRow.jsx'
 import { fmtRest, DEFAULT_REST, REST_OPTIONS } from '../../lib/strength.js'
 
@@ -37,7 +37,8 @@ export default function ExerciseBlock({
         </button>
       </div>
 
-      {block.stuck && <div style={{ padding: '0 12px 10px' }}><StuckBanner name={block.exercise.name} weight={block.stuck.weight} unit={unit} /></div>}
+      {/* Worded in the unit it was worked out in, so hide it if the unit changed since */}
+      {block.suggestion?.unit === unit && <Suggestion {...block.suggestion} />}
 
       {/* Column headers */}
       <div style={{ display: 'grid', gridTemplateColumns: SET_GRID, columnGap: 8, padding: '6px 12px', borderTop: '.5px solid var(--line)' }}>
