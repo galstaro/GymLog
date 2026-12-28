@@ -2,8 +2,9 @@
   "appId": "com.gymlog.app",
   "appName": "GymLog",
   "webDir": "dist",
+  "backgroundColor": "#000000",
   "ios": {
-    "contentInset": "always"
+    "contentInset": "never"
   },
   "android": {
     "allowMixedContent": false

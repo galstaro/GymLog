@@ -47,3 +47,17 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
 }
+
+/// Hosts the web app.
+///
+/// iOS 26 adds a progressive blur ("scroll edge effect") at the top of every scroll view, which
+/// smeared the page title because the web view has no native navigation bar. The app draws its
+/// own bar (see .navbar in index.css), so the system effect is turned off here.
+class GymLogViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        if #available(iOS 26.0, *) {
+            webView?.scrollView.topEdgeEffect.isHidden = true
+            webView?.scrollView.bottomEdgeEffect.isHidden = true
+        }
+    }
+}
