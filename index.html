@@ -18,7 +18,8 @@
 
     <!-- iOS PWA -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- No status-bar-style tag on purpose: "black-translucent" makes iOS 26+ blur the top of
+         the page. iOS reads this when the icon is added, so changes need a fresh install. -->
     <meta name="apple-mobile-web-app-title" content="GymLog" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
 
@@ -27,6 +28,8 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
   </head>
   <body>
+    <!-- Opaque strip iOS uses to colour the status bar instead of blurring the page -->
+    <div class="status-fill" aria-hidden="true"></div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

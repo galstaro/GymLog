@@ -57,7 +57,7 @@
   --warn-tx: var(--amber);
 
   /* layout */
-  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-top: max(12px, env(safe-area-inset-top, 0px));   /* 12px: see .status-fill */
   --inset-bottom: env(safe-area-inset-bottom, 0px);
   --bar-h: 44px;
   --nav-h: 62px;
@@ -113,6 +113,10 @@ input[type=number] { -moz-appearance: textfield; }
 .subhead { font-size: 15px; line-height: 20px; color: var(--text-3); }
 .meta { font-size: 13px; line-height: 18px; color: var(--text-3); }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* iOS 26+ blurs the top of installed web apps unless a fixed, opaque, full-width box taller
+   than 10px sits there. Keep it above the nav bar and free of opacity/backdrop-filter. */
+.status-fill { position: fixed; z-index: 45; top: 0; left: 0; right: 0; height: var(--inset-top); background-color: #000; pointer-events: none; }
 
 /* ── Navigation bar ─────────────────────────────────────── */
 .navbar {
