@@ -32,11 +32,8 @@ export default function NumField({ value, onChange, decimal = false, disabled, l
       onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
       className="num"
       style={{
-        width: '100%', height: 44, borderRadius: 10, textAlign: 'center',
-        fontSize: 22, fontWeight: 700, color: disabled ? 'var(--text)' : 'var(--text)',
-        background: disabled ? 'transparent' : 'var(--surface2)',
-        border: `1px solid ${disabled ? 'transparent' : 'var(--line)'}`,
-        outline: 'none', padding: 0,
+        width: '100%', height: 44, borderRadius: 12, textAlign: 'center', border: 0, padding: 0, outline: 'none',
+        fontSize: 20, fontWeight: 600, color: 'var(--text)', background: disabled ? 'transparent' : 'var(--fill)',
       }}
     />
   )

@@ -13,6 +13,10 @@ import BottomNav from '../components/BottomNav.jsx'
 // import SmartSwap from '../components/SmartSwap.jsx'
 import WorkoutShareModal from '../components/WorkoutShareModal.jsx'
 import ExerciseBlock from '../components/workout/ExerciseBlock.jsx'
+import PageHeader from '../components/PageHeader.jsx'
+import Sheet from '../components/Sheet.jsx'
+import { ListIcon, PlusIcon } from '../components/icons.jsx'
+import { listTemplates } from '../lib/templates.js'
 
 const REST_NOTIF_ID = 1001
 
@@ -30,6 +34,8 @@ export default function WorkoutLogger() {
   const [elapsed, setElapsed] = useState(0)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [finishing, setFinishing] = useState(false)
+  const [starting, setStarting] = useState(false)
+  const [templates, setTemplates] = useState([])
   const [discardConfirm, setDiscardConfirm] = useState(false)
   // const [swapBlock, setSwapBlock] = useState(null)
   const [shareData, setShareData] = useState(null)
@@ -54,9 +60,12 @@ export default function WorkoutLogger() {
         }
       }
     } catch { /* ignore corrupt data */ }
-    startRef.current = Date.now()
     // Starting from a template / "repeat": load once the signed-in user is known.
-    if (location.state?.exerciseIds?.length) pendingTemplateRef.current = location.state.exerciseIds
+    // Otherwise just show the start screen; the clock starts with the first exercise.
+    if (location.state?.exerciseIds?.length) {
+      pendingTemplateRef.current = location.state.exerciseIds
+      setStarting(true)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -68,8 +77,14 @@ export default function WorkoutLogger() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
 
+  useEffect(() => {
+    if (user) listTemplates(user.id).then(setTemplates)
+  }, [user])
+
   async function loadTemplate(ids) {
+    setStarting(true)
     const { data } = await supabase.from('exercises').select('*').in('id', ids)
+    setStarting(false)
     if (!data) return
     const byId = Object.fromEntries(data.map(e => [e.id, e]))
     for (const id of ids) if (byId[id]) await addExercise(byId[id])
@@ -139,6 +154,7 @@ export default function WorkoutLogger() {
 
   async function addExercise(exercise) {
     setPickerOpen(false)
+    if (startRef.current === null) startRef.current = Date.now()
     setBlocks(prev => [...prev, { exercise, sets: [mkSet()], lastSets: [], prevVolume: 0, stuck: null, rest: getRest(exercise.id) }])
 
     const [lastRes, stuckInfo, histRes] = await Promise.all([
@@ -388,36 +404,61 @@ export default function WorkoutLogger() {
   const canFinish = blocks.length > 0 && !finishing
   const doneCount = blocks.reduce((n, b) => n + b.sets.filter(x => x.done).length, 0)
 
-  return (
-    <div style={{ flex: 1, background: 'var(--bg)', paddingBottom: rest ? 'calc(var(--page-pb) + 84px)' : 'var(--page-pb)' }}>
+  const picker = pickerOpen && (
+    <ExercisePicker user={user} existingIds={existingIds} onSelect={addExercise} onClose={() => setPickerOpen(false)} />
+  )
 
-      {/* Sticky header: elapsed time + finish */}
-      <header style={{
-        position: 'sticky', top: 0, zIndex: 40,
-        padding: 'calc(var(--inset-top) + 10px) 16px 12px', marginTop: 'calc(-1 * var(--inset-top))',
-        background: 'rgba(13,16,15,.88)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
-        borderBottom: '1px solid var(--line-soft)',
-        display: 'flex', alignItems: 'center', gap: 12,
-      }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
+  // Nothing added yet: a calm start screen, no clock running
+  if (blocks.length === 0) return (
+    <div style={{ flex: 1, paddingBottom: 'var(--page-pb)' }}>
+      <PageHeader title="Workout" />
+      {starting ? (
+        <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 64 }}><div className="spinner" /></div>
+      ) : (
+        <>
+          <div className="card" style={{ margin: '0 16px', padding: '20px 16px 16px' }}>
+            <div className="headline">Ready when you are</div>
+            <div className="subhead" style={{ margin: '4px 0 18px' }}>The timer starts when you add your first exercise.</div>
+            <button onClick={() => setPickerOpen(true)} className="btn btn-primary" style={{ width: '100%' }}><PlusIcon /> Add Exercise</button>
+          </div>
+          {templates.length > 0 && (
+            <>
+              <h2 className="group-header">Templates</h2>
+              <div className="list">
+                {templates.map(t => (
+                  <button key={t.id} className="row" onClick={() => loadTemplate(t.exercise_ids)}>
+                    <span style={{ color: 'var(--green)', display: 'flex' }}><ListIcon /></span>
+                    <span className="row-main ellipsis">{t.name}</span>
+                    <span className="row-value" style={{ fontSize: 15 }}>{t.exercise_ids.length} exercise{t.exercise_ids.length === 1 ? '' : 's'}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+      {picker}
+      <BottomNav />
+    </div>
+  )
+
+  return (
+    <div style={{ flex: 1, paddingBottom: rest ? 'calc(var(--page-pb) + 84px)' : 'var(--page-pb)' }}>
+
+      {/* Elapsed time + finish, always in reach */}
+      <header className="navbar" data-scrolled="true" style={{ height: 'calc(var(--inset-top) + 64px)', gridTemplateColumns: '1fr auto' }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="num" role="timer" aria-label="Elapsed time" style={{ fontSize: 28, lineHeight: '34px', fontWeight: 700 }}>{fmtTime(elapsed)}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--green)' }} aria-hidden="true" />
-            <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-2)' }}>
-              {doneCount ? `${doneCount} set${doneCount > 1 ? 's' : ''} done` : 'Workout in progress'}
-            </span>
+            <span className="meta">{doneCount} set{doneCount === 1 ? '' : 's'} logged</span>
             <SyncBadge />
           </div>
-          <div className="num" aria-label="Elapsed time" style={{ fontSize: 34, fontWeight: 700, lineHeight: 1.05, color: 'var(--text)' }}>
-            {fmtTime(elapsed)}
-          </div>
         </div>
-        <button onClick={finish} disabled={!canFinish} className="btn btn-primary" style={{ minWidth: 96 }}>
-          {finishing ? 'Saving…' : 'Finish'}
-        </button>
+        <button onClick={finish} disabled={!canFinish} className="btn btn-primary" style={{ minHeight: 44 }}>{finishing ? 'Saving…' : 'Finish'}</button>
       </header>
 
       {/* Exercises */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '14px 12px 0' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '14px 16px 0' }}>
         {blocks.map((block, bi) => (
           <ExerciseBlock
             key={block.exercise.id}
@@ -433,69 +474,51 @@ export default function WorkoutLogger() {
         ))}
       </div>
 
-      {blocks.length === 0 && (
-        <div style={{ padding: '56px 28px 8px', textAlign: 'center' }}>
-          <div className="section-title" style={{ fontSize: 20, marginBottom: 6 }}>Empty workout</div>
-          <div className="meta" style={{ fontSize: 15 }}>Add the first exercise you're doing today.</div>
-        </div>
-      )}
-
-      <div style={{ padding: '14px 12px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <button onClick={() => setPickerOpen(true)} className={`btn ${blocks.length ? 'btn-secondary' : 'btn-primary'} btn-lg`} style={{ width: '100%' }}>
-          + Add exercise
-        </button>
-        <button onClick={() => setDiscardConfirm(true)} className="btn btn-ghost" style={{ width: '100%', color: 'var(--red)', fontWeight: 600 }}>
-          Discard workout
-        </button>
+      <div className="sheet-actions" style={{ padding: '16px 16px 0' }}>
+        <button onClick={() => setPickerOpen(true)} className="btn btn-tinted"><PlusIcon /> Add Exercise</button>
+        <button onClick={() => setDiscardConfirm(true)} className="btn" style={{ color: 'var(--red)', fontWeight: 400 }}>Discard Workout</button>
       </div>
 
       {/* Floating rest timer */}
       {rest && (
         <div role="timer" aria-live="off" style={{
           position: 'fixed', left: 0, right: 0, zIndex: 45,
-          bottom: 'calc(var(--nav-h) + var(--inset-bottom) + 10px)',
-          display: 'flex', justifyContent: 'center', padding: '0 12px', animation: 'fadeUp .2s ease',
+          bottom: 'calc(var(--nav-h) + var(--nav-gap) + 8px)',
+          display: 'flex', justifyContent: 'center', padding: '0 16px', animation: 'fadeUp .2s ease',
         }}>
-          <div style={{
-            width: '100%', maxWidth: 456, background: 'var(--surface3)', border: '1px solid var(--line)',
-            borderRadius: 18, padding: '10px 10px 10px 16px', position: 'relative', overflow: 'hidden',
-            display: 'flex', alignItems: 'center', gap: 8, boxShadow: '0 10px 30px rgba(0,0,0,.45)',
+          <div className="glass" style={{
+            width: '100%', maxWidth: 448, borderRadius: 999, padding: '8px 8px 8px 24px', position: 'relative', overflow: 'hidden',
+            display: 'flex', alignItems: 'center', gap: 8,
           }}>
             <div aria-hidden="true" style={{
-              position: 'absolute', left: 0, bottom: 0, height: 3, background: 'var(--green)',
+              position: 'absolute', left: 0, top: 0, bottom: 0, zIndex: -1, background: 'var(--green-tint)',
               width: `${(rest.remaining / rest.total) * 100}%`, transition: 'width 1s linear',
             }} />
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 13, color: 'var(--text-2)', fontWeight: 600 }}>Rest</div>
-              <div className="num" style={{ fontSize: 30, fontWeight: 700, lineHeight: 1, color: 'var(--text)' }}>{fmtTime(rest.remaining)}</div>
+              <div className="meta" style={{ lineHeight: '15px' }}>Rest</div>
+              <div className="num" style={{ fontSize: 24, fontWeight: 700, lineHeight: '28px' }}>{fmtTime(rest.remaining)}</div>
             </div>
-            <button onClick={() => adjustRest(-15)} className="btn btn-secondary num" style={{ minWidth: 56, padding: 0, fontSize: 18 }} aria-label="15 seconds less">−15</button>
-            <button onClick={() => adjustRest(15)} className="btn btn-secondary num" style={{ minWidth: 56, padding: 0, fontSize: 18 }} aria-label="15 seconds more">+15</button>
-            <button onClick={skipRest} className="btn btn-primary" style={{ minWidth: 64, padding: '0 12px' }}>Skip</button>
+            <button onClick={() => adjustRest(-15)} className="icon-btn num" style={{ background: 'var(--fill)', fontSize: 15, fontWeight: 600, width: 50 }} aria-label="15 seconds less">−15</button>
+            <button onClick={() => adjustRest(15)} className="icon-btn num" style={{ background: 'var(--fill)', fontSize: 15, fontWeight: 600, width: 50 }} aria-label="15 seconds more">+15</button>
+            <button onClick={skipRest} className="btn btn-primary" style={{ minHeight: 44, padding: '0 18px' }}>Skip</button>
           </div>
         </div>
       )}
 
-      {/* Discard sheet */}
       {discardConfirm && (
-        <div className="sheet-backdrop" onClick={() => setDiscardConfirm(false)}>
-          <div className="sheet" onClick={e => e.stopPropagation()} role="dialog" aria-label="Discard workout">
-            <div className="sheet-handle" />
-            <div className="section-title" style={{ fontSize: 20, marginBottom: 6 }}>Discard this workout?</div>
-            <div className="meta" style={{ fontSize: 15, marginBottom: 22 }}>
-              {doneCount ? `The ${doneCount} logged set${doneCount > 1 ? 's' : ''} will be deleted.` : 'Nothing has been logged yet.'}
-            </div>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setDiscardConfirm(false)} className="btn btn-secondary" style={{ flex: 1 }}>Keep going</button>
-              <button onClick={discard} className="btn btn-danger" style={{ flex: 1 }}>Discard</button>
-            </div>
+        <Sheet
+          title="Discard this workout?"
+          message={doneCount ? `The ${doneCount} set${doneCount > 1 ? 's' : ''} you logged will be deleted.` : 'Nothing has been logged yet.'}
+          onClose={() => setDiscardConfirm(false)}
+        >
+          <div className="sheet-actions">
+            <button onClick={discard} className="btn btn-danger">Discard Workout</button>
+            <button onClick={() => setDiscardConfirm(false)} className="btn btn-secondary">Keep Going</button>
           </div>
-        </div>
+        </Sheet>
       )}
 
-      {pickerOpen && (
-        <ExercisePicker user={user} existingIds={existingIds} onSelect={addExercise} onClose={() => setPickerOpen(false)} />
-      )}
+      {picker}
 
       {shareData && (
         <WorkoutShareModal shareData={shareData} onContinue={afterShare} />

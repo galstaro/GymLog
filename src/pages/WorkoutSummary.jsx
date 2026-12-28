@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth.jsx'
 import { completeWorkout } from '../lib/completion.js'
 import MilestoneCelebration from '../components/MilestoneCelebration.jsx'
 import { useUnit } from '../hooks/useUnit.js'
+import { CheckIcon } from '../components/icons.jsx'
 import { fmtWeight, fmtVolume } from '../lib/units.js'
 
 function fmt(s) {
@@ -59,87 +60,62 @@ export default function WorkoutSummary() {
   }
 
   return (
-    <div style={{ flex: 1, background: 'var(--bg)', minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '0 20px 52px', overflowY: 'auto' }}>
-
-      {/* Trophy */}
-      <div style={{ fontSize: 92, marginTop: 60, marginBottom: 18, animation: 'popIn .65s cubic-bezier(.34,1.56,.64,1) forwards', position: 'relative', zIndex: 1 }}>
-        🏆
-      </div>
-
-      {/* Title */}
-      <div style={{ fontSize: 32, fontWeight: 800, color: 'var(--text)', letterSpacing: -1, textAlign: 'center', marginBottom: 8, animation: 'fadeUp .5s ease .15s both', position: 'relative', zIndex: 1 }}>
-        Workout complete
-      </div>
-      <div style={{ fontSize: 15, color: 'var(--text-3)', marginBottom: 36, fontWeight: 500, animation: 'fadeUp .5s ease .25s both' }}>
-        {msg}
+    <div style={{ flex: 1, minHeight: '100vh', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(var(--inset-bottom) + 24px)' }}>
+      <div style={{ textAlign: 'center', padding: '56px 24px 28px' }}>
+        <div style={{ width: 84, height: 84, borderRadius: 42, margin: '0 auto 20px', background: 'var(--green)', color: 'var(--green-ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'popIn .5s cubic-bezier(.34,1.56,.64,1)' }}>
+          <CheckIcon size={46} />
+        </div>
+        <h1 className="large-title">Workout Complete</h1>
+        <div className="subhead" style={{ marginTop: 6 }}>{msg}</div>
       </div>
 
       {offline && (
-        <div style={{ width: '100%', maxWidth: 360, marginTop: -20, marginBottom: 20, padding: '10px 14px', borderRadius: 12, background: 'var(--warn-bg)', border: '1px solid rgba(245,158,11,.25)', color: 'var(--warn-tx)', fontSize: 13, textAlign: 'center', position: 'relative', zIndex: 1 }}>
+        <div role="status" style={{ margin: '0 16px 16px', padding: '12px 16px', borderRadius: 18, background: 'var(--amber-tint)', color: 'var(--amber)', fontSize: 15, lineHeight: '20px' }}>
           Saved on your phone. Streaks and milestones will update once you're back online.
         </div>
       )}
 
-      {/* Stats grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, width: '100%', maxWidth: 360, marginBottom: 18, animation: 'fadeUp .5s ease .35s both' }}>
+      <div className="card" style={{ margin: '0 16px', padding: 16, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px 12px' }}>
         {[
-          { label: 'Duration',   value: fmt(duration) },
-          { label: 'Exercises',  value: done.length },
-          { label: 'Sets',  value: totalSets },
-          { label: 'Volume',     value: fmtVolume(totalVolume, unit) },
-        ].map(s => (
-          <div key={s.label} style={{ background: 'var(--surface)', borderRadius: 16, border: '1px solid var(--line)', padding: '18px 16px', textAlign: 'center' }}>
-            <div className="num" style={{ fontSize: 34, fontWeight: 700, color: 'var(--text)', lineHeight: 1 }}>{s.value}</div>
-            <div style={{ fontSize: 13, color: 'var(--text-3)', marginTop: 6, fontWeight: 500 }}>{s.label}</div>
+          { label: 'Duration', value: fmt(duration) },
+          { label: 'Volume', value: fmtVolume(totalVolume, unit) },
+          { label: 'Exercises', value: done.length },
+          { label: 'Sets', value: totalSets },
+        ].map(x => (
+          <div key={x.label}>
+            <div className="subhead">{x.label}</div>
+            <div className="num" style={{ fontSize: 28, lineHeight: '34px', fontWeight: 600 }}>{x.value}</div>
           </div>
         ))}
       </div>
 
-      {/* Exercise breakdown */}
       {done.length > 0 && (
-        <div style={{ width: '100%', maxWidth: 360, marginBottom: 30, borderRadius: 14, overflow: 'hidden', border: '1px solid var(--line)', animation: 'fadeUp .5s ease .45s both' }}>
-          {done.map((e, i) => (
-            <div key={i} style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              padding: '13px 16px', background: 'var(--surface)',
-              borderTop: i > 0 ? '1px solid var(--line)' : 'none',
-            }}>
-              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{e.name}</span>
-              <div>
-                <span style={{ fontSize: 13, color: 'var(--text-3)', fontWeight: 500 }}>{e.doneSets} set{e.doneSets !== 1 ? 's' : ''}</span>
-                {e.maxWeight > 0 && (
-                  <span style={{ fontSize: 13, color: 'var(--green)', fontWeight: 600, marginLeft: 8 }}>{fmtWeight(e.maxWeight, unit)}</span>
-                )}
+        <>
+          <h2 className="group-header">Exercises</h2>
+          <div className="list">
+            {done.map((e, i) => (
+              <div key={i} className="row">
+                <span className="row-main">
+                  <span className="ellipsis" style={{ display: 'block' }}>{e.name}</span>
+                  <span className="row-sub">{e.doneSets} set{e.doneSets === 1 ? '' : 's'}</span>
+                </span>
+                {e.maxWeight > 0 && <span className="row-value num">{fmtWeight(e.maxWeight, unit)}</span>}
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </>
       )}
 
-      {/* CTA buttons */}
-      <div style={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', gap: 10, animation: 'fadeUp .5s ease .55s both' }}>
-        <button onClick={() => navigate('/')} style={{
-          width: '100%', padding: 17, borderRadius: 16, fontSize: 16, fontWeight: 800,
-          background: 'var(--green)', color: 'var(--green-ink)', minHeight: 58,
-          boxShadow: 'none',
-        }}>
-          Back to Home
-        </button>
-        {workoutId && (
-          <button onClick={() => navigate(`/workout/${workoutId}`)} style={{
-            width: '100%', padding: 14, borderRadius: 16, fontSize: 14, fontWeight: 600,
-            background: 'transparent', color: 'var(--text-3)', border: '1px solid var(--line)', minHeight: 50,
-          }}>
-            View Details
-          </button>
-        )}
+      <div className="sheet-actions" style={{ margin: 'auto 16px 0', paddingTop: 28 }}>
+        <button onClick={() => navigate('/')} className="btn btn-primary">Done</button>
+        {workoutId && <button onClick={() => navigate(`/workout/${workoutId}`)} className="btn btn-secondary">View Details</button>}
       </div>
 
       {/* Milestone celebration */}
       {newMilestones.length > 0 && (
         <MilestoneCelebration
           milestone={newMilestones[celebrationIdx]}
-          totalCount={newMilestones.length}
+          totalCount={newMilestones.length - celebrationIdx}
           onDismiss={dismissCelebration}
         />
       )}

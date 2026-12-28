@@ -52,52 +52,18 @@ export default function LoginPage() {
       padding: '0 24px', background: 'var(--bg)',
       position: 'relative', overflow: 'hidden',
     }}>
-      {/* Ambient glow blobs */}
-      <div style={{
-        position: 'absolute', top: '8%', left: '50%', transform: 'translateX(-50%)',
-        width: 340, height: 340, borderRadius: '50%',
-        background: 'radial-gradient(circle, rgba(34,197,94,.18) 0%, transparent 65%)',
-        pointerEvents: 'none', animation: 'glowPulse 3s ease-in-out infinite',
-      }} />
-      <div style={{
-        position: 'absolute', bottom: '10%', left: '20%',
-        width: 200, height: 200, borderRadius: '50%',
-        background: 'radial-gradient(circle, rgba(74,222,128,.08) 0%, transparent 65%)',
-        pointerEvents: 'none',
-      }} />
-
       {/* Logo */}
       <div style={{ marginBottom: 44, textAlign: 'center', position: 'relative', zIndex: 1, animation: 'fadeUp .5s ease both' }}>
         <div style={{ marginBottom: 14 }}><Logo size={56} /></div>
-        <div style={{ fontSize: 14, color: 'var(--hint)', fontWeight: 500, letterSpacing: '0.01em' }}>
+        <div style={{ fontSize: 17, color: 'var(--text-3)' }}>
           Track every rep. Beat every session.
         </div>
       </div>
 
-      {/* Card */}
-      <div style={{
-        width: '100%', maxWidth: 380,
-        background: 'var(--surface)',
-        border: '1px solid var(--border)',
-        borderRadius: 24, padding: '28px 24px 32px',
-        position: 'relative', zIndex: 1,
-        boxShadow: '0 0 0 1px rgba(255,255,255,.03), 0 24px 48px rgba(0,0,0,.5)',
-        animation: 'fadeUp .5s ease .1s both',
-      }}>
-        {/* Tab switcher */}
-        <div style={{
-          display: 'flex', background: 'var(--bg)',
-          borderRadius: 12, padding: 4, marginBottom: 28,
-          border: '1px solid var(--border-s)',
-        }}>
+      <div style={{ width: '100%', maxWidth: 400 }}>
+        <div className="segmented" role="tablist" aria-label="Log in or sign up" style={{ marginBottom: 24 }}>
           {['login', 'signup'].map(t => (
-            <button key={t} onClick={() => { setTab(t); setError(''); setSuccess('') }} style={{
-              flex: 1, padding: '10px 0', borderRadius: 9, fontSize: 14, fontWeight: 700,
-              background: tab === t ? 'var(--green)' : 'transparent',
-              color: tab === t ? 'var(--green-ink)' : 'var(--hint)',
-              boxShadow: tab === t ? 'none' : 'none',
-              transition: 'all .18s',
-            }}>
+            <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setError(''); setSuccess('') }}>
               {t === 'login' ? 'Log In' : 'Sign Up'}
             </button>
           ))}
@@ -108,18 +74,8 @@ export default function LoginPage() {
           type="button"
           onClick={handleGoogle}
           disabled={googleLoading || loading}
-          style={{
-            width: '100%', padding: '14px 0', borderRadius: 14,
-            fontSize: 15, fontWeight: 700,
-            background: googleLoading ? 'var(--surface2)' : 'var(--text)',
-            color: googleLoading ? 'var(--hint)' : 'var(--surface)',
-            border: '1px solid rgba(255,255,255,0.12)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-            marginBottom: 16,
-            boxShadow: googleLoading ? 'none' : '0 2px 12px rgba(0,0,0,0.3)',
-            transition: 'all .18s',
-            opacity: (googleLoading || loading) ? 0.7 : 1,
-          }}
+          className="btn"
+          style={{ width: '100%', background: '#fff', color: '#1f1f1f', marginBottom: 16 }}
         >
           {googleLoading ? (
             <div style={{ width: 18, height: 18, border: '2px solid var(--text)', borderTopColor: 'var(--text-3)', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
@@ -137,110 +93,59 @@ export default function LoginPage() {
         {/* Divider */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
           <div style={{ flex: 1, height: 1, background: 'var(--border-d)' }} />
-          <span style={{ fontSize: 12, color: 'var(--hint)', fontWeight: 500 }}>or</span>
+          <span style={{ fontSize: 15, color: 'var(--text-3)' }}>or</span>
           <div style={{ flex: 1, height: 1, background: 'var(--border-d)' }} />
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {/* Email */}
-          <div style={{ position: 'relative' }}>
-            <div style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <rect x="1.5" y="3.5" width="13" height="9" rx="1.5" stroke="var(--hint)" strokeWidth="1.4" />
-                <path d="M1.5 5.5l6.5 4 6.5-4" stroke="var(--hint)" strokeWidth="1.4" strokeLinecap="round" />
-              </svg>
-            </div>
             <input
-              type="email"
+              type="email" autoComplete="email" aria-label="Email"
               placeholder="Email"
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
-              style={{
-                width: '100%', padding: '15px 14px 15px 40px',
-                borderRadius: 14, fontSize: 15,
-                background: 'var(--bg)',
-                border: '1px solid var(--border-d)',
-                color: 'var(--text)', outline: 'none',
-              }}
+              className="field"
             />
-          </div>
 
           {/* Password */}
-          <div style={{ position: 'relative' }}>
-            <div style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <rect x="3" y="7" width="10" height="7.5" rx="1.5" stroke="var(--hint)" strokeWidth="1.4" />
-                <path d="M5 7V5a3 3 0 016 0v2" stroke="var(--hint)" strokeWidth="1.4" strokeLinecap="round" />
-                <circle cx="8" cy="10.5" r="1" fill="var(--hint)" />
-              </svg>
-            </div>
             <input
-              type="password"
+              type="password" autoComplete={tab === 'login' ? 'current-password' : 'new-password'} aria-label="Password"
               placeholder="Password"
               value={password}
               onChange={e => setPassword(e.target.value)}
               required
-              style={{
-                width: '100%', padding: '15px 14px 15px 40px',
-                borderRadius: 14, fontSize: 15,
-                background: 'var(--bg)',
-                border: '1px solid var(--border-d)',
-                color: 'var(--text)', outline: 'none',
-              }}
+              className="field"
             />
-          </div>
 
           {error && (
             <div style={{
-              fontSize: 13, color: '#ff6b6b', padding: '10px 14px',
-              background: 'rgba(255,68,68,.08)', borderRadius: 10,
+              fontSize: 15, color: '#ff6b6b', padding: '10px 14px',
+              background: 'rgba(255,68,68,.08)', borderRadius: 14,
               border: '1px solid rgba(255,68,68,.15)',
             }}>{error}</div>
           )}
           {success && (
             <div style={{
-              fontSize: 13, color: 'var(--green)', padding: '10px 14px',
-              background: 'rgba(34,197,94,.08)', borderRadius: 10,
+              fontSize: 15, color: 'var(--green)', padding: '10px 14px',
+              background: 'rgba(34,197,94,.08)', borderRadius: 14,
               border: '1px solid rgba(34,197,94,.2)',
             }}>{success}</div>
           )}
 
-          <button type="submit" disabled={loading} style={{
-            width: '100%', padding: '16px 0', borderRadius: 14,
-            fontSize: 16, fontWeight: 900,
-            background: loading ? 'var(--surface2)' : 'var(--green)',
-            color: loading ? 'var(--hint)' : 'var(--green-ink)',
-            marginTop: 4, letterSpacing: -0.2,
-            boxShadow: loading ? 'none' : 'none',
-            transition: 'all .18s',
-          }}>
+          <button type="submit" disabled={loading} className="btn btn-primary" style={{ marginTop: 4 }}>
             {loading ? '…' : tab === 'login' ? 'Log In' : 'Create Account'}
           </button>
         </form>
       </div>
 
-      {/* Footer */}
-      <div style={{
-        marginTop: 28, fontSize: 12, color: 'var(--disabled)',
-        position: 'relative', zIndex: 1, animation: 'fadeUp .5s ease .2s both',
-      }}>
-        {tab === 'login' ? "Don't have an account? " : 'Already have an account? '}
-        <button onClick={() => { setTab(tab === 'login' ? 'signup' : 'login'); setError(''); setSuccess('') }} style={{
-          color: 'var(--green)', fontWeight: 700, fontSize: 12, background: 'none',
-        }}>
-          {tab === 'login' ? 'Sign up' : 'Log in'}
-        </button>
-      </div>
-
       {/* Legal links */}
       <div style={{
-        marginTop: 14, fontSize: 11, color: 'var(--text-3)',
+        marginTop: 28, fontSize: 15, color: 'var(--text-3)',
         position: 'relative', zIndex: 1,
-        display: 'flex', gap: 14, justifyContent: 'center',
+        display: 'flex', gap: 24, justifyContent: 'center',
       }}>
         <a href="/privacy.html" target="_blank" rel="noopener" style={{ color: 'var(--text-3)', textDecoration: 'none' }}>Privacy</a>
-        <span style={{ color: 'var(--surface3)' }}>·</span>
         <a href="/terms.html" target="_blank" rel="noopener" style={{ color: 'var(--text-3)', textDecoration: 'none' }}>Terms</a>
       </div>
     </div>

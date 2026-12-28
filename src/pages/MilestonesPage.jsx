@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth.jsx'
 import { MILESTONES, milestoneLabel } from '../lib/milestones.js'
 import BottomNav from '../components/BottomNav.jsx'
+import PageHeader from '../components/PageHeader.jsx'
+import { LockIcon } from '../components/icons.jsx'
 import { useUnit } from '../hooks/useUnit.js'
 import { fmtVolume as fmtVol } from '../lib/units.js'
 
@@ -21,7 +22,6 @@ function fmtDate(iso) {
 export default function MilestonesPage() {
   const { user } = useAuth()
   const unit = useUnit()
-  const navigate = useNavigate()
   const [unlocked, setUnlocked] = useState(null) // Map<milestone_id, unlocked_at>
   const [settings, setSettings] = useState(null)
 
@@ -44,89 +44,42 @@ export default function MilestonesPage() {
   const unlockedCount = unlocked?.size || 0
 
   return (
-    <div style={{ flex: 1, paddingBottom: 'var(--page-pb)', background: 'var(--bg)' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 16px 20px' }}>
-        <button
-          onClick={() => navigate(-1)}
-          style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <path d="M10 3L5 8l5 5" stroke="#999" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        <div>
-          <h1 className="title">Milestones</h1>
-          <div style={{ fontSize: 12, color: 'var(--hint)', marginTop: 1 }}>
-            {unlocked === null ? '…' : `${unlockedCount} / ${MILESTONES.length} unlocked`}
-          </div>
-        </div>
-      </div>
+    <div style={{ flex: 1, paddingBottom: 'var(--page-pb)' }}>
+      <PageHeader back title="Milestones" subtitle={unlocked === null ? ' ' : `${unlockedCount} of ${MILESTONES.length} unlocked`} />
 
-      {/* Stats strip */}
       {settings && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8, margin: '12px 16px 20px' }}>
+        <div className="list">
           {[
-            { label: 'Workouts', value: settings.total_workouts ?? 0 },
-            { label: 'Best streak', value: `${settings.longest_streak ?? 0}w` },
-            { label: 'Volume lifted', value: fmtVol(settings.total_volume_kg ?? 0, unit) },
-          ].map(s => (
-            <div key={s.label} style={{ background: 'var(--surface)', borderRadius: 14, border: '1px solid var(--border)', padding: '12px 10px', textAlign: 'center' }}>
-              <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--text)', letterSpacing: -0.5, lineHeight: 1 }}>{s.value}</div>
-              <div style={{ fontSize: 10, color: 'var(--hint)', marginTop: 4, fontWeight: 600 }}>{s.label}</div>
-            </div>
+            ['Workouts', (settings.total_workouts ?? 0).toLocaleString()],
+            ['Best streak', `${settings.longest_streak ?? 0} week${settings.longest_streak === 1 ? '' : 's'}`],
+            ['Total lifted', fmtVol(settings.total_volume_kg ?? 0, unit)],
+          ].map(([label, value]) => (
+            <div key={label} className="row"><span className="row-main">{label}</span><span className="row-value num">{value}</span></div>
           ))}
         </div>
       )}
 
-      {/* Groups */}
-      {GROUPS.map(group => {
-        const items = MILESTONES.filter(m => m.type === group.type)
-        return (
-          <div key={group.type} style={{ marginBottom: 24 }}>
-            {/* Section header */}
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--hint)', margin: '0 16px 10px', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span>{group.label}</span>
-              <div style={{ flex: 1, height: 1, background: 'var(--border-s)' }} />
-            </div>
-
-            {/* Cards grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 10, margin: '0 16px' }}>
-              {items.map(m => {
-                const unlockedAt = unlocked?.get(m.id)
-                const isUnlocked = !!unlockedAt
-
-                return (
-                  <div key={m.id} style={{
-                    background: isUnlocked ? 'var(--surface)' : 'var(--surface2)',
-                    borderRadius: 16,
-                    border: `1px solid ${isUnlocked ? 'rgba(74,222,128,0.2)' : 'var(--border-s)'}`,
-                    padding: '18px 14px',
-                    opacity: isUnlocked ? 1 : 0.6,
-                    display: 'flex', flexDirection: 'column', gap: 8,
-                    boxShadow: isUnlocked ? 'none' : 'none',
-                  }}>
-                    {/* Icon */}
-                    <div style={{ fontSize: 32, lineHeight: 1 }}>
-                      {isUnlocked ? m.icon : '🔒'}
-                    </div>
-
-                    {/* Title */}
-                    <div style={{ fontSize: 14, fontWeight: 800, color: isUnlocked ? 'var(--text)' : 'var(--hint)', lineHeight: 1.2 }}>
-                      {m.title}
-                    </div>
-
-                    {/* Sub-line */}
-                    <div style={{ fontSize: 11, color: isUnlocked ? 'var(--green)' : 'var(--disabled)', fontWeight: 500, lineHeight: 1.3 }}>
-                      {isUnlocked ? fmtDate(unlockedAt) : milestoneLabel(m, unit)}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
+      {GROUPS.map(group => (
+        <section key={group.type}>
+          <h2 className="group-header">{group.label}</h2>
+          <div className="list">
+            {MILESTONES.filter(m => m.type === group.type).map(m => {
+              const at = unlocked?.get(m.id)
+              return (
+                <div key={m.id} className="row">
+                  <span style={{ width: 40, height: 40, borderRadius: 20, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, background: at ? 'var(--green-tint)' : 'var(--fill)', color: 'var(--text-3)' }} aria-hidden="true">
+                    {at ? m.icon : <LockIcon size={18} />}
+                  </span>
+                  <span className="row-main">
+                    <span style={{ display: 'block', color: at ? 'var(--text)' : 'var(--text-2)' }}>{m.title}</span>
+                    <span className="row-sub">{at ? fmtDate(at) : milestoneLabel(m, unit)}</span>
+                  </span>
+                </div>
+              )
+            })}
           </div>
-        )
-      })}
+        </section>
+      ))}
 
       <BottomNav />
     </div>

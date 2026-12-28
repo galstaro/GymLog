@@ -52,10 +52,10 @@ export default function Onboarding({ onDone }) {
       animation: 'fadeIn .25s ease',
     }}>
       {/* Skip */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '18px 20px 0' }}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', padding: 'calc(var(--inset-top) + 8px) 16px 0' }}>
         <button
           onClick={onDone}
-          style={{ fontSize: 13, color: 'var(--text-3)', fontWeight: 600, background: 'none', padding: '6px 10px' }}
+          className="bar-btn"
         >
           Skip
         </button>
@@ -70,10 +70,10 @@ export default function Onboarding({ onDone }) {
         animation: 'fadeUp .35s ease',
       }}>
         <div style={{ marginBottom: 36 }}>{slide.icon}</div>
-        <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--text)', marginBottom: 14, letterSpacing: -0.5, maxWidth: 320 }}>
+        <div style={{ fontSize: 28, lineHeight: '34px', fontWeight: 700, marginBottom: 12, maxWidth: 320 }}>
           {slide.title}
         </div>
-        <div style={{ fontSize: 15, color: 'var(--text-2)', lineHeight: 1.55, maxWidth: 320 }}>
+        <div style={{ fontSize: 17, color: 'var(--text-2)', lineHeight: '22px', maxWidth: 320 }}>
           {slide.body}
         </div>
       </div>
@@ -93,16 +93,10 @@ export default function Onboarding({ onDone }) {
       </div>
 
       {/* CTA */}
-      <div style={{ padding: '0 20px 36px' }}>
+      <div style={{ padding: '0 16px calc(var(--inset-bottom) + 16px)' }}>
         <button
           onClick={() => last ? onDone() : setI(i + 1)}
-          style={{
-            width: '100%', padding: '18px 0', borderRadius: 16,
-            fontSize: 16, fontWeight: 800, letterSpacing: -0.2,
-            background: 'var(--green)',
-            color: 'var(--green-ink)', border: 'none',
-            boxShadow: 'none',
-          }}
+          className="btn btn-primary" style={{ width: '100%' }}
         >
           {last ? 'Get started' : 'Next'}
         </button>

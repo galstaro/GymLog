@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth.jsx'
 import BottomNav from '../components/BottomNav.jsx'
+import PageHeader from '../components/PageHeader.jsx'
 import { e1rm } from '../lib/strength.js'
 import { useUnit } from '../hooks/useUnit.js'
 import { toDisplay, fmtWeight, fmtVolume } from '../lib/units.js'
@@ -47,7 +48,7 @@ function Chart({ sessions, metric }) {
     w: Math.round(minW + t * (maxW - minW))
   }))
 
-  // X labels: first unique month per occurrence + "Today" for last
+  // X labels: first unique month per occurrence
   const xLabels = []
   const seenMonths = new Set()
   sessions.forEach((s) => {
@@ -58,10 +59,6 @@ function Chart({ sessions, metric }) {
       xLabels.push({ x: px(s), label: MONTHS[d.getMonth()] })
     }
   })
-  // Replace last label with "Today"
-  if (xLabels.length > 0) {
-    xLabels[xLabels.length - 1] = { x: px(last), label: 'Today' }
-  }
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', display: 'block' }}>
@@ -70,23 +67,19 @@ function Chart({ sessions, metric }) {
           <stop offset="0%" stopColor="#2edb72" stopOpacity="0.18" />
           <stop offset="100%" stopColor="#2edb72" stopOpacity="0" />
         </linearGradient>
-        <filter id="glow2">
-          <feGaussianBlur stdDeviation="2" result="blur" />
-          <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-        </filter>
       </defs>
 
       {/* Grid */}
       {gridLevels.map((g, i) => (
         <g key={i}>
-          <line x1={padL} y1={g.y} x2={W - padR} y2={g.y} stroke="#2a302d" strokeWidth="0.5" />
-          <text x={padL - 5} y={g.y + 3.5} fill="#858f89" fontSize="10" textAnchor="end" fontFamily="Barlow Condensed, system-ui">{g.w}</text>
+          <line x1={padL} y1={g.y} x2={W - padR} y2={g.y} stroke="#3a3a3c" strokeWidth="0.5" />
+          <text x={padL - 5} y={g.y + 3.5} fill="#98989f" fontSize="10" textAnchor="end" fontFamily="ui-rounded, -apple-system, system-ui">{g.w}</text>
         </g>
       ))}
 
       {/* X labels */}
       {xLabels.map((l, i) => (
-        <text key={i} x={Math.max(padL + 4, Math.min(l.x, W - padR - 12))} y={H - 5} fill="#858f89" fontSize="10" textAnchor="middle">{l.label}</text>
+        <text key={i} x={Math.max(padL + 4, Math.min(l.x, W - padR - 12))} y={H - 5} fill="#98989f" fontSize="10" textAnchor="middle">{l.label}</text>
       ))}
 
       {/* Area fill */}
@@ -101,8 +94,7 @@ function Chart({ sessions, metric }) {
         return (
           <circle key={i} cx={px(s)} cy={py(s)}
             r={isPR ? 5.5 : 3.5} fill="#2edb72"
-            stroke={isPR ? '#0d100f' : 'none'} strokeWidth={isPR ? 2.5 : 0}
-            filter={isPR ? 'url(#glow2)' : undefined}
+            stroke={isPR ? '#1c1c1e' : 'none'} strokeWidth={isPR ? 2.5 : 0}
           />
         )
       })}
@@ -121,7 +113,6 @@ function fmtSessionDate(dateStr) {
 export default function ExerciseProgress() {
   const { id } = useParams()
   const { user } = useAuth()
-  const navigate = useNavigate()
   const [exercise, setExercise] = useState(null)
   const [sessions, setSessions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -169,15 +160,7 @@ export default function ExerciseProgress() {
 
   return (
     <div style={{ flex: 1, paddingBottom: 'var(--page-pb)', background: 'var(--bg)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 16px 24px' }}>
-        <button onClick={() => navigate(-1)} className="icon-btn" aria-label="Back">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3L5 8l5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </button>
-        <div style={{ minWidth: 0 }}>
-          <h1 className="title">{exercise?.name}</h1>
-          <div className="meta" style={{ textTransform: 'capitalize' }}>{exercise?.muscle_group}</div>
-        </div>
-      </div>
+      <PageHeader back title={exercise?.name} subtitle={<span style={{ textTransform: 'capitalize' }}>{exercise?.muscle_group}</span>} />
 
       {sessions.length > 0 && (
         <div className="card" style={{ margin: '0 16px 14px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', padding: '14px 0' }}>
@@ -186,27 +169,22 @@ export default function ExerciseProgress() {
             { label: 'Est. 1RM', value: bestE1rm ? fmtWeight(bestE1rm, unit, { withUnit: false }) : '—', unit: bestE1rm ? unit : '' },
             { label: 'Sessions', value: sessions.length, unit: '' },
           ].map((x, i) => (
-            <div key={x.label} style={{ padding: '0 16px', borderLeft: i ? '1px solid var(--line-soft)' : 'none' }}>
-              <div className="num" style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}>{x.value} <span style={{ fontSize: 15, color: 'var(--text-3)' }}>{x.unit}</span></div>
+            <div key={x.label} style={{ padding: '0 16px', borderLeft: i ? '.5px solid var(--line)' : 'none' }}>
               <div className="meta">{x.label}</div>
+              <div className="num" style={{ fontSize: 22, lineHeight: '28px', fontWeight: 600 }}>{x.value} <span style={{ fontSize: 15, color: 'var(--text-3)' }}>{x.unit}</span></div>
             </div>
           ))}
         </div>
       )}
 
       {/* Metric toggle */}
-      <div role="tablist" aria-label="Chart metric" style={{ display: 'flex', gap: 4, margin: '0 16px 8px', padding: 4, background: 'var(--surface)', border: '1px solid var(--line-soft)', borderRadius: 14 }}>
+      <div role="tablist" aria-label="Chart metric" className="segmented" style={{ margin: '0 16px 12px' }}>
         {METRICS.map(x => (
-          <button key={x.key} role="tab" aria-selected={metric === x.key} onClick={() => setMetric(x.key)} style={{
-            flex: 1, minHeight: 40, borderRadius: 10, fontSize: 14, fontWeight: 650,
-            background: metric === x.key ? 'var(--surface3)' : 'transparent',
-            color: metric === x.key ? 'var(--text)' : 'var(--text-3)',
-          }}>{x.label}</button>
+          <button key={x.key} role="tab" aria-selected={metric === x.key} onClick={() => setMetric(x.key)}>{x.label}</button>
         ))}
       </div>
-      <div className="meta" style={{ margin: '0 20px 10px' }}>{m.hint}</div>
 
-      <div className="card" style={{ margin: '0 16px 24px', padding: '14px 10px 10px' }}>
+      <div className="card" style={{ margin: '0 16px', padding: '16px 10px 10px' }}>
         {chartSessions.length >= 2 ? (
           <Chart sessions={chartSessions} metric={metric} />
         ) : (
@@ -216,21 +194,23 @@ export default function ExerciseProgress() {
         )}
       </div>
 
+      <div className="group-footer">{m.hint}</div>
+
       {sessions.length > 0 && (
-        <div style={{ margin: '0 16px' }}>
-          <div className="section-title" style={{ margin: '0 4px 10px' }}>History</div>
+        <>
+          <h2 className="group-header">History</h2>
           <div className="list">
             {[...sessions].reverse().map((s, i) => (
-              <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', alignItems: 'center', gap: 16, padding: '12px 16px', minHeight: 54 }}>
-                <div style={{ fontSize: 15, color: 'var(--text-2)' }}>{fmtSessionDate(s.date)}</div>
-                <div className="num" style={{ fontSize: 19, fontWeight: 700, color: 'var(--text)', textAlign: 'right' }}>
-                  {s.top ? `${fmtWeight(s.top.weight_kg, unit, { withUnit: false })} × ${s.top.reps}` : '—'}
-                </div>
-                <div className="num" style={{ fontSize: 17, color: 'var(--text-3)', minWidth: 86, textAlign: 'right' }}>{fmtVolume(s.volume, unit)}</div>
+              <div key={i} className="row">
+                <span className="row-main">
+                  <span style={{ display: 'block' }}>{fmtSessionDate(s.date)}</span>
+                  <span className="row-sub">{s.sets.length} set{s.sets.length === 1 ? '' : 's'}, {fmtVolume(s.volume, unit)}</span>
+                </span>
+                <span className="num headline">{s.top ? `${fmtWeight(s.top.weight_kg, unit)} × ${s.top.reps}` : '—'}</span>
               </div>
             ))}
           </div>
-        </div>
+        </>
       )}
 
       <BottomNav />

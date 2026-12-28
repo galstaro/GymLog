@@ -9,10 +9,10 @@ export default function VolBadge({ current, prev, complete = true }) {
   const styles = {
     up: { color: 'var(--green)', background: 'var(--green-tint)' },
     down: { color: 'var(--red)', background: 'var(--red-tint)' },
-    same: { color: 'var(--text-2)', background: 'var(--surface2)' },
+    same: { color: 'var(--text-2)', background: 'var(--fill)' },
   }[tone]
   return (
-    <span className="num" title="Volume compared with last time" style={{ fontSize: 15, fontWeight: 700, padding: '2px 8px', borderRadius: 8, minHeight: 28, display: 'inline-flex', alignItems: 'center', ...styles }}>
+    <span className="num" title="Volume compared with last time" style={{ fontSize: 15, fontWeight: 600, padding: '0 12px', borderRadius: 999, minHeight: 32, display: 'inline-flex', alignItems: 'center', ...styles }}>
       {tone === 'same' ? 'Same volume' : `${pct > 0 ? '+' : ''}${pct.toFixed(0)}% volume`}
     </span>
   )

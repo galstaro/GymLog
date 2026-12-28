@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth, signOut } from '../hooks/useAuth.jsx'
 import BottomNav from '../components/BottomNav.jsx'
+import PageHeader from '../components/PageHeader.jsx'
+import Sheet from '../components/Sheet.jsx'
+import { ChevronRight } from '../components/icons.jsx'
 import { listTemplates, deleteTemplate } from '../lib/templates.js'
 import { exportWorkoutsCsv } from '../lib/exportCsv.js'
 import { flushWithTimeout, pendingCount } from '../lib/syncQueue.js'
@@ -10,11 +12,8 @@ import { setUnit } from '../lib/units.js'
 import { useUnit } from '../hooks/useUnit.js'
 import { requestPermission, hasPermission } from '../lib/notifications.js'
 
-const sectionLabel = { margin: '0 20px 0', fontSize: 15, fontWeight: 700, color: 'var(--text-2)' }
-
 export default function SettingsPage() {
   const { user } = useAuth()
-  const navigate = useNavigate()
   const [name, setName] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -36,8 +35,11 @@ export default function SettingsPage() {
     if (user) setName(user.user_metadata?.full_name || user.email?.split('@')[0] || '')
   }, [user])
 
+  // Saves when the field loses focus, like the Settings app
   async function saveName() {
-    if (!name.trim()) return
+    const current = user?.user_metadata?.full_name || user?.email?.split('@')[0] || ''
+    if (!name.trim()) { setName(current); return }
+    if (name.trim() === current) return
     setSaving(true)
     await supabase.auth.updateUser({ data: { full_name: name.trim() } })
     setSaving(false)
@@ -91,201 +93,95 @@ export default function SettingsPage() {
   }
 
   return (
-    <div style={{ flex: 1, paddingBottom: 'var(--page-pb)', background: 'var(--bg)' }}>
+    <div style={{ flex: 1, paddingBottom: 'var(--page-pb)' }}>
+      <PageHeader title="Settings" />
 
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 16px 24px' }}>
-        <button onClick={() => navigate(-1)} style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--surface2)', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
-            <path d="M10 3L5 8l5 5" stroke="#666" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        <h1 className="title">Settings</h1>
-      </div>
-
-      {/* Profile section */}
-      <div style={sectionLabel}>Profile</div>
-      <div style={{ margin: '8px 16px 20px', background: 'var(--surface)', borderRadius: 18, border: '1px solid var(--line)', padding: '16px' }}>
-        <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, marginBottom: 10 }}>Display name</div>
-        <div style={{ display: 'flex', gap: 10, marginBottom: 10 }}>
+      <h2 className="group-header" style={{ marginTop: 0 }}>Profile</h2>
+      <div className="list">
+        <label className="row">
+          <span>Name</span>
           <input
-            value={name}
-            onChange={e => setName(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && saveName()}
-            placeholder="Your name"
-            style={{ flex: 1, minWidth: 0, padding: '12px 14px', borderRadius: 12, background: 'var(--bg)', border: '1px solid var(--line)', color: 'var(--text)', fontSize: 16, outline: 'none', minHeight: 48 }}
+            value={name} onChange={e => setName(e.target.value)}
+            onBlur={saveName} onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
+            enterKeyHint="done" autoComplete="given-name" placeholder="Your name"
+            style={{ flex: 1, minWidth: 0, minHeight: 30, border: 0, background: 'transparent', color: 'var(--text-2)', fontSize: 17, textAlign: 'right', outline: 'none' }}
           />
-          <button onClick={saveName} disabled={saving || !name.trim()} style={{
-            padding: '12px 18px', borderRadius: 12, fontSize: 14, fontWeight: 700, minHeight: 48,
-            background: saved ? 'rgba(34,197,94,.15)' : 'var(--green)',
-            color: saved ? 'var(--green)' : 'var(--green-ink)',
-            border: saved ? '1px solid rgba(34,197,94,.3)' : 'none',
-            opacity: saving ? 0.6 : 1,
-          }}>
-            {saving ? '…' : saved ? '✓ Saved' : 'Save'}
-          </button>
+        </label>
+        <div className="row">
+          <span>Email</span>
+          <span className="row-main ellipsis" style={{ color: 'var(--text-3)', textAlign: 'right' }}>{user?.email}</span>
         </div>
-        <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 500 }}>{user?.email}</div>
       </div>
+      <div className="group-footer" role="status">{saving ? 'Saving…' : saved ? 'Name saved' : ''}</div>
 
-      {/* Preferences */}
-      <div style={sectionLabel}>Preferences</div>
-      <div className="list" style={{ margin: '8px 16px 22px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 12px 10px 16px', minHeight: 60 }}>
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 600 }}>Weight unit</div>
-            <div className="meta">Used for logging and all stats</div>
-          </div>
-          <div role="radiogroup" aria-label="Weight unit" style={{ display: 'flex', padding: 3, background: 'var(--surface2)', borderRadius: 11 }}>
+      <h2 className="group-header">Preferences</h2>
+      <div className="list">
+        <div className="row">
+          <span className="row-main">Weight unit</span>
+          <div role="radiogroup" aria-label="Weight unit" className="segmented" style={{ width: 124, margin: '-3px 0' }}>
             {['kg', 'lb'].map(u => (
-              <button key={u} role="radio" aria-checked={unit === u} onClick={() => chooseUnit(u)} className="num" style={{
-                minWidth: 56, minHeight: 38, borderRadius: 9, fontSize: 18, fontWeight: 700,
-                background: unit === u ? 'var(--green)' : 'transparent',
-                color: unit === u ? 'var(--green-ink)' : 'var(--text-2)',
-              }}>{u}</button>
+              <button key={u} role="radio" aria-checked={unit === u} onClick={() => chooseUnit(u)}>{u}</button>
             ))}
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 12px 10px 16px', minHeight: 60 }}>
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 600 }}>Reminders</div>
-            <div className="meta">Rest timer alerts and a Saturday streak nudge</div>
-          </div>
-          {remindersOn
-            ? <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--green)', padding: '0 8px' }}>On</span>
-            : <button onClick={enableReminders} className="btn btn-secondary" style={{ minHeight: 40, padding: '0 14px', fontSize: 14, whiteSpace: 'nowrap', flexShrink: 0 }}>Turn on</button>}
-        </div>
+        {remindersOn
+          ? <div className="row"><span className="row-main">Reminders</span><span className="row-value">On</span></div>
+          : <button className="row" onClick={enableReminders}><span className="row-main">Reminders</span><span style={{ color: 'var(--green)' }}>Turn On</span></button>}
       </div>
+      <div className="group-footer">Reminders tell you when your rest is over, and on Saturday if your streak is at risk.</div>
 
-      {/* Templates */}
-      <div style={sectionLabel}>Workout templates</div>
-      <div style={{ margin: '8px 16px 20px', background: 'var(--surface)', borderRadius: 18, border: '1px solid var(--line)', overflow: 'hidden' }}>
-        {templates.length === 0 ? (
-          <div style={{ padding: 16, fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5 }}>
-            No templates yet. Open any past workout and tap “Save as template”.
-          </div>
-        ) : templates.map((t, i) => (
-          <div key={t.id} style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', minHeight: 56, borderTop: i ? '1px solid var(--line)' : 'none' }}>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)' }}>{t.name}</div>
-              <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>{t.exercise_ids.length} exercises</div>
+      <h2 className="group-header">Workout templates</h2>
+      {templates.length === 0 ? (
+        <div className="list"><div className="row" style={{ color: 'var(--text-3)' }}>None yet</div></div>
+      ) : (
+        <div className="list">
+          {templates.map(t => (
+            <div key={t.id} className="row">
+              <span className="row-main">
+                <span className="ellipsis" style={{ display: 'block' }}>{t.name}</span>
+                <span className="row-sub">{t.exercise_ids.length} exercise{t.exercise_ids.length === 1 ? '' : 's'}</span>
+              </span>
+              <button onClick={() => removeTemplate(t.id)} aria-label={`Delete template ${t.name}`} style={{ color: 'var(--red)', minHeight: 44, padding: '0 4px', margin: '-6px 0' }}>Delete</button>
             </div>
-            <button onClick={() => removeTemplate(t.id)} aria-label={`Delete template ${t.name}`} style={{ fontSize: 13, fontWeight: 600, color: 'var(--red)', padding: '8px 10px', minHeight: 40 }}>
-              Delete
-            </button>
-          </div>
+          ))}
+        </div>
+      )}
+      <div className="group-footer">To make a template, open a past workout and choose Save as Template.</div>
+
+      <h2 className="group-header">Your data</h2>
+      <div className="list">
+        <button className="row" onClick={doExport} disabled={exporting} style={{ color: 'var(--green)' }}>
+          {exporting ? 'Preparing Export…' : 'Export All Workouts'}
+        </button>
+      </div>
+      <div className="group-footer" role="status">{exportMsg || 'A CSV file with every set you’ve logged.'}</div>
+
+      <h2 className="group-header">About</h2>
+      <div className="list">
+        {[['Privacy Policy', '/privacy.html'], ['Terms of Service', '/terms.html']].map(([label, href]) => (
+          <a key={href} className="row" href={href} target="_blank" rel="noopener"><span className="row-main">{label}</span><ChevronRight /></a>
         ))}
       </div>
 
-      {/* Data */}
-      <div style={sectionLabel}>Your data</div>
-      <div style={{ margin: '8px 16px 20px', background: 'var(--surface)', borderRadius: 18, border: '1px solid var(--line)', overflow: 'hidden' }}>
-        <button onClick={doExport} disabled={exporting} style={{
-          width: '100%', padding: '16px', minHeight: 56, textAlign: 'left',
-          fontSize: 15, fontWeight: 600, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 12,
-        }}>
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-            <path d="M10 3v10M6 9l4 4 4-4M4 16h12" stroke="#4ade80" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {exporting ? 'Preparing export…' : 'Export all workouts (CSV)'}
+      <div className="list" style={{ marginTop: 28 }}>
+        <button className="row" onClick={handleSignOut} style={{ color: 'var(--red)' }}>
+          {signOutWarn ? `Sign Out and Lose ${pendingCount()} Unsynced Change(s)` : 'Sign Out'}
         </button>
-        {exportMsg && <div style={{ padding: '0 16px 14px 46px', fontSize: 12, color: 'var(--text-2)' }}>{exportMsg}</div>}
+        <button className="row" onClick={() => setDeleteConfirm(true)} style={{ color: 'var(--red)' }}>Delete Account</button>
       </div>
 
-      {/* Account section */}
-      <div style={sectionLabel}>Account</div>
-      <div style={{ margin: '8px 16px 20px', background: 'var(--surface)', borderRadius: 18, border: '1px solid var(--line)', overflow: 'hidden' }}>
-        <button onClick={handleSignOut} style={{
-          width: '100%', padding: '16px', minHeight: 56, textAlign: 'left',
-          fontSize: 15, fontWeight: 600, color: 'var(--text-2)',
-          borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 12,
-        }}>
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-            <path d="M7 3H4a1 1 0 00-1 1v12a1 1 0 001 1h3" stroke="#666" strokeWidth="1.6" strokeLinecap="round" />
-            <path d="M13 14l4-4-4-4M17 10H8" stroke="#666" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {signOutWarn ? `Sign out anyway? ${pendingCount()} unsynced change(s) will be lost` : 'Sign Out'}
-        </button>
-        <button onClick={() => setDeleteConfirm(true)} style={{
-          width: '100%', padding: '16px', minHeight: 56, textAlign: 'left',
-          fontSize: 15, fontWeight: 600, color: 'var(--red)',
-          display: 'flex', alignItems: 'center', gap: 12,
-        }}>
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-            <path d="M3 5h14M8 5V3h4v2M6 5l1 12h6l1-12" stroke="#ff4444" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          Delete Account
-        </button>
-      </div>
-
-      {/* Legal section */}
-      <div style={sectionLabel}>Legal</div>
-      <div style={{ margin: '8px 16px 20px', background: 'var(--surface)', borderRadius: 18, border: '1px solid var(--line)', overflow: 'hidden' }}>
-        <a href="/privacy.html" target="_blank" rel="noopener" style={{
-          display: 'flex', alignItems: 'center', gap: 12,
-          padding: '16px', minHeight: 56, textDecoration: 'none',
-          fontSize: 15, fontWeight: 600, color: 'var(--text-2)',
-          borderBottom: '1px solid var(--line)',
-        }}>
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-            <path d="M10 2a4 4 0 014 4v3h1a1 1 0 011 1v8a1 1 0 01-1 1H5a1 1 0 01-1-1v-8a1 1 0 011-1h1V6a4 4 0 014-4zm0 2a2 2 0 00-2 2v3h4V6a2 2 0 00-2-2z" stroke="#666" strokeWidth="1.4" fill="none" strokeLinejoin="round" />
-          </svg>
-          Privacy Policy
-        </a>
-        <a href="/terms.html" target="_blank" rel="noopener" style={{
-          display: 'flex', alignItems: 'center', gap: 12,
-          padding: '16px', minHeight: 56, textDecoration: 'none',
-          fontSize: 15, fontWeight: 600, color: 'var(--text-2)',
-        }}>
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-            <path d="M5 3h7l3 3v11a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1z" stroke="#666" strokeWidth="1.4" fill="none" strokeLinejoin="round" />
-            <path d="M7 9h6M7 12h6M7 15h4" stroke="#666" strokeWidth="1.4" strokeLinecap="round" />
-          </svg>
-          Terms of Service
-        </a>
-      </div>
-
-      {/* App info */}
-      <div style={{ margin: '0 16px', textAlign: 'center', color: 'var(--text-3)', fontSize: 12, paddingTop: 8 }}>
-        GymLog · Track every rep. Beat every session.
-      </div>
-
-      {/* Delete confirmation sheet */}
       {deleteConfirm && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,.85)', display: 'flex', alignItems: 'flex-end' }}>
-          <div style={{ width: '100%', maxWidth: 430, margin: '0 auto', background: 'var(--surface)', borderRadius: '20px 20px 0 0', padding: '28px 20px 52px' }}>
-            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>Delete Account?</div>
-            <div style={{ fontSize: 13, color: 'var(--text-3)', marginBottom: 6, lineHeight: 1.6 }}>
-              This will permanently delete all your workouts, sets, and exercise history. This cannot be undone.
-            </div>
-            <div style={{ fontSize: 13, color: 'var(--text-3)', marginBottom: 16 }}>
-              Type <span style={{ color: 'var(--red)', fontWeight: 700 }}>DELETE</span> to confirm:
-            </div>
-            <input
-              value={deleteInput}
-              onChange={e => setDeleteInput(e.target.value)}
-              placeholder="Type DELETE"
-              style={{ width: '100%', padding: '13px 14px', marginBottom: 16, borderRadius: 12, background: 'var(--bg)', border: '1px solid var(--line)', color: 'var(--text)', fontSize: 15, outline: 'none', minHeight: 48 }}
-            />
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => { setDeleteConfirm(false); setDeleteInput('') }} style={{ flex: 1, padding: 15, borderRadius: 14, fontSize: 15, fontWeight: 600, background: 'var(--surface2)', color: 'var(--text-2)', border: '1px solid var(--line)', minHeight: 52 }}>
-                Cancel
-              </button>
-              <button
-                onClick={deleteAccount}
-                disabled={deleteInput !== 'DELETE' || deleting}
-                style={{
-                  flex: 1, padding: 15, borderRadius: 14, fontSize: 15, fontWeight: 700, minHeight: 52,
-                  background: deleteInput === 'DELETE' ? 'rgba(255,68,68,.15)' : 'var(--surface2)',
-                  color: deleteInput === 'DELETE' ? 'var(--red)' : 'var(--text-3)',
-                  border: deleteInput === 'DELETE' ? '1px solid rgba(255,68,68,.3)' : '1px solid var(--line)',
-                  opacity: deleting ? 0.6 : 1,
-                }}>
-                {deleting ? 'Deleting…' : 'Delete'}
-              </button>
-            </div>
+        <Sheet
+          title="Delete your account?"
+          message="All your workouts, sets and history will be permanently deleted. This can’t be undone. Type DELETE to confirm."
+          onClose={() => { setDeleteConfirm(false); setDeleteInput('') }}
+        >
+          <input className="field" value={deleteInput} onChange={e => setDeleteInput(e.target.value)} placeholder="DELETE" aria-label="Type DELETE to confirm" autoCapitalize="characters" autoCorrect="off" style={{ marginBottom: 16 }} />
+          <div className="sheet-actions">
+            <button className="btn btn-danger" onClick={deleteAccount} disabled={deleteInput !== 'DELETE' || deleting}>{deleting ? 'Deleting…' : 'Delete Account'}</button>
+            <button className="btn btn-secondary" onClick={() => { setDeleteConfirm(false); setDeleteInput('') }}>Cancel</button>
           </div>
-        </div>
+        </Sheet>
       )}
 
       <BottomNav />

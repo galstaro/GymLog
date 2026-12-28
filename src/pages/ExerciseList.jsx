@@ -2,90 +2,113 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth.jsx'
+import { useUnit } from '../hooks/useUnit.js'
+import { fmtWeight } from '../lib/units.js'
 import BottomNav from '../components/BottomNav.jsx'
+import PageHeader from '../components/PageHeader.jsx'
+import { ChevronRight, SearchIcon } from '../components/icons.jsx'
 
 const GROUPS = ['all', 'chest', 'back', 'legs', 'shoulders', 'arms', 'core']
+
+function fmtDay(iso) {
+  const d = new Date(iso)
+  const start = new Date(); start.setHours(0, 0, 0, 0)
+  if (d >= start) return 'Today'
+  const sameYear = d.getFullYear() === start.getFullYear()
+  return d.toLocaleDateString('en', { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) })
+}
+
+/** Latest session per exercise from newest-first sets: when, and its heaviest set. */
+function latestSessions(sets) {
+  const latest = new Map()
+  for (const s of sets) {
+    const cur = latest.get(s.exercise_id)
+    if (!cur) latest.set(s.exercise_id, { workout: s.workout_id, at: s.created_at, top: s })
+    else if (cur.workout === s.workout_id && (s.weight_kg > cur.top.weight_kg || (s.weight_kg === cur.top.weight_kg && s.reps > cur.top.reps))) cur.top = s
+  }
+  return latest
+}
 
 export default function ExerciseList() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const unit = useUnit()
   const [exercises, setExercises] = useState([])
+  const [latest, setLatest] = useState(new Map())
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => { if (user) load() }, [user])
-
-  async function load() {
-    const { data } = await supabase.from('exercises').select('*').eq('user_id', user.id).order('name')
-    setExercises(data || [])
-    setLoading(false)
-  }
+  useEffect(() => {
+    if (!user) return
+    Promise.all([
+      supabase.from('exercises').select('*').eq('user_id', user.id).order('name'),
+      supabase.from('sets').select('exercise_id, workout_id, weight_kg, reps, created_at')
+        .eq('user_id', user.id).order('created_at', { ascending: false }).limit(1000),
+    ]).then(([ex, sets]) => {
+      setExercises(ex.data || [])
+      setLatest(latestSessions(sets.data || []))
+      setLoading(false)
+    })
+  }, [user])
 
   const visible = exercises.filter(e =>
     (filter === 'all' || e.muscle_group === filter) &&
-    e.name.toLowerCase().includes(query.toLowerCase())
+    e.name.toLowerCase().includes(query.trim().toLowerCase())
   )
+  const recent = visible.filter(e => latest.has(e.id))
+    .sort((a, b) => latest.get(b.id).at.localeCompare(latest.get(a.id).at))
+  const rest = visible.filter(e => !latest.has(e.id))
+
+  const row = ex => {
+    const l = latest.get(ex.id)
+    return (
+      <button key={ex.id} className="row" onClick={() => navigate(`/exercise/${ex.id}`)}>
+        <span className="row-main">
+          <span className="ellipsis" style={{ display: 'block' }}>{ex.name}</span>
+          {l && <span className="row-sub">{fmtDay(l.at)}</span>}
+        </span>
+        <span className={`row-value ${l ? 'num' : ''}`} style={l ? undefined : { fontSize: 15, textTransform: 'capitalize' }}>
+          {l ? (l.top.weight_kg > 0 ? `${fmtWeight(l.top.weight_kg, unit)} × ${l.top.reps}` : `${l.top.reps} reps`) : ex.muscle_group}
+        </span>
+        <ChevronRight />
+      </button>
+    )
+  }
 
   return (
     <div style={{ flex: 1, paddingBottom: 'var(--page-pb)' }}>
-      {/* Header */}
-      <div style={{ padding: '20px 20px 16px' }}>
-        <h1 className="title">Exercises</h1>
-        <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 1 }}>Tap to view progress</div>
-      </div>
+      <PageHeader title="Progress" />
 
-      {/* Search */}
-      <div style={{ margin: '0 16px 12px', display: 'flex', alignItems: 'center', gap: 8, background: 'var(--surface)', borderRadius: 10, border: '1px solid var(--line)', padding: '10px 12px' }}>
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-          <circle cx="6.5" cy="6.5" r="5" stroke="#444" strokeWidth="1.5" />
-          <path d="M10 10L14 14" stroke="#444" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-        <input
-          type="text" value={query} onChange={e => setQuery(e.target.value)}
-          placeholder="Search…"
-          style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', fontSize: 14, color: 'var(--text)' }}
-        />
-      </div>
+      <label className="search" style={{ margin: '0 16px 12px' }}>
+        <SearchIcon />
+        <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search exercises" aria-label="Search exercises" />
+      </label>
 
-      {/* Muscle group filter */}
-      <div style={{ display: 'flex', gap: 6, padding: '0 16px 14px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+      <div style={{ display: 'flex', gap: 8, padding: '0 16px', overflowX: 'auto', scrollbarWidth: 'none' }}>
         {GROUPS.map(g => (
-          <button key={g} onClick={() => setFilter(g)} style={{
-            padding: '6px 12px', borderRadius: 8, fontSize: 12, fontWeight: 500,
-            textTransform: g === 'all' ? 'none' : 'capitalize', whiteSpace: 'nowrap', flexShrink: 0,
-            background: filter === g ? 'var(--green)' : 'var(--surface)',
-            color: filter === g ? 'var(--green-ink)' : 'var(--text-3)',
-            border: `1px solid ${filter === g ? 'var(--green)' : 'var(--surface2)'}`,
-          }}>
-            {g === 'all' ? 'All' : g}
-          </button>
+          <button key={g} className="chip" aria-pressed={filter === g} onClick={() => setFilter(g)}>{g}</button>
         ))}
       </div>
 
-      {/* List */}
       {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 40 }}>
-          <div style={{ width: 22, height: 22, border: '2px solid var(--line)', borderTopColor: 'var(--green)', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
+        <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 48 }}><div className="spinner" /></div>
+      ) : visible.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: '56px 32px 0' }}>
+          <div className="section-title">No Results</div>
+          <div className="subhead" style={{ marginTop: 6 }}>Check the spelling or pick another muscle group.</div>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, margin: '0 16px' }}>
-          {visible.map(ex => (
-            <button key={ex.id} onClick={() => navigate(`/exercise/${ex.id}`)} style={{
-              background: 'var(--surface)', borderRadius: 12, border: '1px solid var(--line)',
-              padding: '13px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              textAlign: 'left', width: '100%', minHeight: 48,
-            }}>
-              <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>{ex.name}</span>
-              <span style={{ fontSize: 10, color: 'var(--text-3)', letterSpacing: '.06em', background: 'var(--surface2)', padding: '2px 7px', borderRadius: 6 }}>
-                {ex.muscle_group}
-              </span>
-            </button>
-          ))}
-          {visible.length === 0 && (
-            <div style={{ textAlign: 'center', paddingTop: 32, color: 'var(--text-3)', fontSize: 13 }}>No exercises found</div>
-          )}
-        </div>
+        <>
+          {recent.length > 0 && <>
+            <h2 className="group-header">Last session</h2>
+            <div className="list">{recent.map(row)}</div>
+          </>}
+          {rest.length > 0 && <>
+            <h2 className="group-header">{recent.length ? 'More exercises' : 'All exercises'}</h2>
+            <div className="list">{rest.map(row)}</div>
+          </>}
+        </>
       )}
 
       <BottomNav />

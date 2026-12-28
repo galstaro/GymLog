@@ -1,19 +1,21 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { useAuth, signOut } from '../hooks/useAuth.jsx'
+import { useAuth } from '../hooks/useAuth.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import WeekCard from '../components/WeekCard.jsx'
 import { useUnit } from '../hooks/useUnit.js'
 import { fmtVolume } from '../lib/units.js'
 import Onboarding from '../components/Onboarding.jsx'
 import { computeStreakStatus, isStreakBroken, maybeNotifyStreak } from '../lib/streaks.js'
-import { getLocalDateStr } from '../lib/workoutHelpers.js'
+import { getLocalDateStr, workoutTitle } from '../lib/workoutHelpers.js'
 import { flushWithTimeout, pendingCount } from '../lib/syncQueue.js'
 import { processPendingCompletions } from '../lib/completion.js'
 import { listTemplates, hasActiveWorkout } from '../lib/templates.js'
 import SyncBadge from '../components/SyncBadge.jsx'
-import Logo from '../components/Logo.jsx'
+import PageHeader from '../components/PageHeader.jsx'
+import Sheet from '../components/Sheet.jsx'
+import { ChevronRight, RepeatIcon, ListIcon } from '../components/icons.jsx'
 
 const ONBOARDED_KEY = 'gymlog-onboarded'
 
@@ -56,50 +58,26 @@ function GoalPicker({ current, isFirstTime, onSave, onClose }) {
   }
 
   return (
-    <div
-      onClick={!isFirstTime ? onClose : undefined}
-      className="sheet-backdrop" style={{ zIndex: 90 }}
+    <Sheet
+      title={isFirstTime ? 'Set your weekly goal' : 'Weekly goal'}
+      message="How many workouts do you want to do each week?"
+      onClose={isFirstTime ? undefined : onClose}
+      zIndex={90}
     >
-      <div onClick={e => e.stopPropagation()} className="sheet" role="dialog" aria-label="Weekly goal">
-        {/* Handle */}
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}>
-          <div style={{ width: 36, height: 4, background: 'var(--surface3)', borderRadius: 2 }} />
-        </div>
-        <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }}>
-          {isFirstTime ? 'Set your weekly goal' : 'Weekly workout goal'}
-        </div>
-        <div style={{ fontSize: 13, color: 'var(--text-3)', marginBottom: 24 }}>
-          How many times do you want to train this week?
-        </div>
-        {/* 1–6 buttons */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginBottom: 24 }}>
-          {[1, 2, 3, 4, 5, 6].map(n => (
-            <button key={n} onClick={() => setSelected(n)} className="num" aria-pressed={selected === n} style={{
-              flex: 1, height: 52, borderRadius: 12, fontSize: 24, fontWeight: 700,
-              background: selected === n ? 'var(--green)' : 'var(--surface2)',
-              color: selected === n ? 'var(--green-ink)' : 'var(--text)',
-            }}>{n}</button>
-          ))}
-        </div>
-        <button onClick={save} disabled={saving} style={{
-          width: '100%', padding: 14, borderRadius: 12, fontSize: 15, fontWeight: 700,
-          background: 'var(--green)', color: 'var(--green-ink)', minHeight: 50, opacity: saving ? .7 : 1,
-        }}>
-          {saving ? 'Saving…' : 'Save goal'}
-        </button>
+      <div role="radiogroup" aria-label="Workouts per week" style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+        {[1, 2, 3, 4, 5, 6].map(n => (
+          <button key={n} onClick={() => setSelected(n)} className="num" role="radio" aria-checked={selected === n} style={{
+            flex: 1, height: 50, borderRadius: 14, fontSize: 20, fontWeight: 600,
+            background: selected === n ? 'var(--green)' : 'var(--fill)',
+            color: selected === n ? 'var(--green-ink)' : 'var(--text)',
+          }}>{n}</button>
+        ))}
       </div>
-    </div>
+      <button onClick={save} disabled={saving} className="btn btn-primary" style={{ width: '100%' }}>
+        {saving ? 'Saving…' : 'Save'}
+      </button>
+    </Sheet>
   )
-}
-
-const startCard = {
-  flexShrink: 0, width: 168, minHeight: 92, padding: '12px 14px', borderRadius: 16, textAlign: 'left',
-  display: 'flex', flexDirection: 'column', gap: 2,
-  background: 'var(--surface)', border: '1px solid var(--line-soft)',
-}
-const startCardTitle = {
-  fontSize: 16, fontWeight: 700, color: 'var(--text)', lineHeight: 1.25,
-  display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
 }
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
@@ -109,7 +87,6 @@ export default function Dashboard() {
   const location = useLocation()
   const unit = useUnit()
   const [data, setData] = useState(null)
-  const [showProfile, setShowProfile] = useState(false)
   const [showGoalPicker, setShowGoalPicker] = useState(false)
   const [isFirstTimeGoal, setIsFirstTimeGoal] = useState(false)
   const [showOnboarding, setShowOnboarding] = useState(false)
@@ -180,33 +157,17 @@ export default function Dashboard() {
       const exData = [...exMap.values()].filter(Boolean)
       const exerciseCount = exerciseIds.length
       const volume = wSets.reduce((sum, s) => sum + s.weight_kg * s.reps, 0)
-      let title = w.notes
-      if (!title && exerciseCount > 0) {
-        const muscleGroups = new Set(exData.map(e => e.muscle_group))
-        title = muscleGroups.size > 3 ? 'Full Body' : (exData.slice(0, 2).map(e => e.name).join(' + ') || `${exerciseCount} exercises`)
-      } else if (!title) {
-        title = 'Workout'
-      }
+      const title = w.notes || workoutTitle(exData)
       return { ...w, exerciseCount, exerciseIds, volume, title }
-    })
-
-    const enriched = recentWorkouts.map((w, i) => {
-      const prev = recentWorkouts[i + 1]
-      let badge = null
-      if (prev && prev.volume > 0 && w.volume > 0) {
-        const pct = ((w.volume - prev.volume) / prev.volume * 100)
-        badge = Math.abs(pct) < 0.5 ? { type: 'same' } : { type: pct > 0 ? 'up' : 'down', pct: Math.abs(pct).toFixed(1) }
-      }
-      return { ...w, badge }
     })
 
     const streakStatus = computeStreakStatus(settings, workoutsThisWeek)
     const longestStreak = settings.longest_streak || 0
 
     const templates = await listTemplates(user.id)
-    const lastWithExercises = enriched.find(w => w.exerciseIds.length > 0)
+    const lastWithExercises = recentWorkouts.find(w => w.exerciseIds.length > 0)
 
-    setData({ goal: goal ?? 3, workoutsThisWeek, weekDays, weekVolume, recentWorkouts: enriched, streakStatus, longestStreak, settings, templates, lastWorkout: lastWithExercises })
+    setData({ goal: goal ?? 3, workoutsThisWeek, weekDays, weekVolume, recentWorkouts, streakStatus, longestStreak, settings, templates, lastWorkout: lastWithExercises })
 
     // Streak break detection
     if (isStreakBroken(settings)) setStreakBroken(true)
@@ -249,47 +210,33 @@ export default function Dashboard() {
     navigate('/workout/active', { state: { exerciseIds } })
   }
 
-
-
   if (!data) return (
-    <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: 'var(--bg)' }}>
-      <div style={{ width: 26, height: 26, border: '2px solid var(--line)', borderTopColor: 'var(--green)', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
+    <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
+      <div className="spinner" />
+      <BottomNav />
     </div>
   )
 
   const name = user?.user_metadata?.full_name?.split(' ')[0] || user?.email?.split('@')[0] || 'there'
   const live = hasActiveWorkout()
-  const hour = new Date().getHours()
-  const greeting = hour < 5 ? 'Late session' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const startOptions = live ? [] : [
+    ...(data.lastWorkout ? [{ key: 'last', icon: <RepeatIcon />, title: data.lastWorkout.title, sub: 'Repeat last workout', ids: data.lastWorkout.exerciseIds }] : []),
+    ...data.templates.map(t => ({ key: t.id, icon: <ListIcon />, title: t.name, sub: 'Template', ids: t.exercise_ids })),
+  ]
 
   return (
-    <div style={{ flex: 1, paddingBottom: 'var(--page-pb)', background: 'var(--bg)' }}>
-
-      {/* Top bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 20px 26px' }}>
-        <div>
-          <Logo size={30} />
-          <div style={{ fontSize: 16, color: 'var(--text-2)', marginTop: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span>{greeting}, {name}</span>
-            <SyncBadge />
-          </div>
-        </div>
-        <div style={{ position: 'relative' }}>
-          <button onClick={() => setShowProfile(p => !p)} className="icon-btn" aria-label="Account menu" aria-expanded={showProfile} style={{ width: 44, height: 44, fontSize: 17, fontWeight: 700, color: 'var(--text)' }}>
+    <div style={{ flex: 1, paddingBottom: 'var(--page-pb)' }}>
+      <PageHeader
+        title="Today"
+        subtitle={new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })}
+        trailing={
+          <button onClick={() => navigate('/settings')} className="icon-btn glass headline" aria-label="Account and settings">
             {name.slice(0, 1).toUpperCase()}
           </button>
-          {showProfile && (
-            <>
-              <div onClick={() => setShowProfile(false)} style={{ position: 'fixed', inset: 0, zIndex: 98 }} />
-              <div role="menu" style={{ position: 'absolute', top: 52, right: 0, zIndex: 99, background: 'var(--surface2)', border: '1px solid var(--line)', borderRadius: 14, padding: 6, minWidth: 170, boxShadow: '0 12px 32px rgba(0,0,0,.5)' }}>
-                <button role="menuitem" onClick={() => { setShowProfile(false); navigate('/settings') }} style={{ width: '100%', padding: '12px 12px', borderRadius: 10, textAlign: 'left', fontSize: 15, color: 'var(--text)', fontWeight: 500 }}>Settings</button>
-                <button role="menuitem" onClick={() => { setShowProfile(false); navigate('/milestones') }} style={{ width: '100%', padding: '12px 12px', borderRadius: 10, textAlign: 'left', fontSize: 15, color: 'var(--text)', fontWeight: 500 }}>Milestones</button>
-                <button role="menuitem" onClick={async () => { setShowProfile(false); await signOut() }} style={{ width: '100%', padding: '12px 12px', borderRadius: 10, textAlign: 'left', fontSize: 15, color: 'var(--red)', fontWeight: 500 }}>Sign out</button>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+        }
+      >
+        <SyncBadge style={{ marginTop: 8 }} />
+      </PageHeader>
 
       <WeekCard
         done={data.workoutsThisWeek}
@@ -303,72 +250,51 @@ export default function Dashboard() {
       />
 
       {/* Start */}
-      <div style={{ margin: '14px 16px 0' }}>
-        <button onClick={() => navigate('/workout/active')} className="btn btn-primary btn-lg" style={{ width: '100%', fontSize: 18 }}>
-          {live ? 'Resume workout' : 'Start empty workout'}
+      <div style={{ margin: '16px 16px 0' }}>
+        <button onClick={() => navigate('/workout/active')} className="btn btn-primary" style={{ width: '100%' }}>
+          {live ? 'Resume Workout' : 'Start Workout'}
         </button>
       </div>
 
-      {/* Quick start: repeat last + templates */}
-      {!live && (data.lastWorkout || data.templates.length > 0) && (
-        <div style={{ margin: '20px 0 0' }}>
-          <div className="section-title" style={{ margin: '0 20px 10px' }}>Start from</div>
-          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '0 16px 2px', scrollbarWidth: 'none' }}>
-            {data.lastWorkout && (
-              <button onClick={() => startFrom(data.lastWorkout.exerciseIds)} style={startCard}>
-                <span style={{ fontSize: 13, color: 'var(--text-3)', fontWeight: 600 }}>Repeat last</span>
-                <span style={startCardTitle}>{data.lastWorkout.title}</span>
-                <span className="meta">{data.lastWorkout.exerciseCount} exercises</span>
-              </button>
-            )}
-            {data.templates.map(t => (
-              <button key={t.id} onClick={() => startFrom(t.exercise_ids)} style={startCard}>
-                <span style={{ fontSize: 13, color: 'var(--text-3)', fontWeight: 600 }}>Template</span>
-                <span style={startCardTitle}>{t.name}</span>
-                <span className="meta">{t.exercise_ids.length} exercises</span>
+      {startOptions.length > 0 && (
+        <>
+          <h2 className="group-header">Start from</h2>
+          <div className="list">
+            {startOptions.map(o => (
+              <button key={o.key} className="row" onClick={() => startFrom(o.ids)}>
+                <span style={{ color: 'var(--green)', display: 'flex' }}>{o.icon}</span>
+                <span className="row-main">
+                  <span className="ellipsis" style={{ display: 'block' }}>{o.title}</span>
+                  <span className="row-sub">{o.sub}</span>
+                </span>
+                <span className="row-value" style={{ fontSize: 15 }}>{o.ids.length} exercise{o.ids.length === 1 ? '' : 's'}</span>
               </button>
             ))}
           </div>
-        </div>
+        </>
       )}
 
       {/* Recent workouts */}
-      {data.recentWorkouts.length > 0 && (
-        <div style={{ margin: '24px 16px 0' }}>
-          <div className="section-title" style={{ margin: '0 4px 10px' }}>Recent</div>
+      {data.recentWorkouts.length > 0 ? (
+        <>
+          <h2 className="group-header">Recent workouts</h2>
           <div className="list">
             {data.recentWorkouts.map(w => (
-              <button key={w.id} onClick={() => navigate(`/workout/${w.id}`)} style={{
-                display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left',
-                padding: '12px 14px 12px 16px', minHeight: 68,
-              }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 16, fontWeight: 650, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.title}</div>
-                  <div className="meta" style={{ marginTop: 2 }}>
-                    {fmtDate(w.date)}{w.duration_seconds ? `, ${fmtDur(w.duration_seconds)}` : ''}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                  <div className="num" style={{ fontSize: 19, fontWeight: 700, color: 'var(--text)' }}>{fmtVolume(w.volume, unit)}</div>
-                  {w.badge && w.badge.type !== 'same' && (
-                    <div className="num" style={{ fontSize: 15, fontWeight: 600, color: w.badge.type === 'up' ? 'var(--green)' : 'var(--text-3)' }}>
-                      {w.badge.type === 'up' ? '▲' : '▼'} {Math.round(w.badge.pct)}%
-                    </div>
-                  )}
-                </div>
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
-                  <path d="M6 3l5 5-5 5" stroke="var(--text-3)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+              <button key={w.id} className="row" onClick={() => navigate(`/workout/${w.id}`)}>
+                <span className="row-main">
+                  <span className="ellipsis" style={{ display: 'block' }}>{w.title}</span>
+                  <span className="row-sub">{fmtDate(w.date)}{w.duration_seconds ? `, ${fmtDur(w.duration_seconds)}` : ''}</span>
+                </span>
+                <span className="row-value num">{fmtVolume(w.volume, unit)}</span>
+                <ChevronRight />
               </button>
             ))}
           </div>
-        </div>
-      )}
-
-      {data.recentWorkouts.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '40px 28px 0' }}>
-          <div className="section-title" style={{ marginBottom: 6 }}>No workouts yet</div>
-          <div className="meta" style={{ fontSize: 15 }}>Start one above. Your history and progress will show up here.</div>
+        </>
+      ) : (
+        <div style={{ textAlign: 'center', padding: '40px 32px 0' }}>
+          <div className="section-title" style={{ marginBottom: 6 }}>No Workouts Yet</div>
+          <div className="subhead">Finish your first one and it shows up here.</div>
         </div>
       )}
 
@@ -376,34 +302,12 @@ export default function Dashboard() {
 
       {/* Streak break modal */}
       {streakBroken && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 95, background: 'rgba(0,0,0,0.88)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 28px' }}>
-          <div style={{ fontSize: 72, marginBottom: 20 }}>💔</div>
-          <div style={{ fontSize: 26, fontWeight: 900, color: 'var(--text)', letterSpacing: -0.8, textAlign: 'center', marginBottom: 10 }}>
-            Streak broken
+        <Sheet title="New week, new streak" message="Last week ended short of your goal, so your streak starts again. Your best streak is still on the board." onClose={handleResetStreak} zIndex={95}>
+          <div className="sheet-actions">
+            <button onClick={() => { handleResetStreak(); navigate('/workout/active') }} disabled={resettingStreak} className="btn btn-primary">Start Workout</button>
+            <button onClick={handleResetStreak} disabled={resettingStreak} className="btn btn-secondary">Not Now</button>
           </div>
-          <div style={{ fontSize: 14, color: 'var(--hint)', textAlign: 'center', marginBottom: 36, lineHeight: 1.6 }}>
-            You missed your goal last week.<br />No worries — every champion has setbacks.
-          </div>
-          <button
-            onClick={() => { handleResetStreak(); navigate('/workout/active') }}
-            disabled={resettingStreak}
-            style={{
-              width: '100%', maxWidth: 320, padding: '16px 0', borderRadius: 16,
-              fontSize: 16, fontWeight: 900, color: 'var(--green-ink)',
-              background: 'var(--green)',
-              boxShadow: 'none', marginBottom: 12,
-            }}
-          >
-            Start a new streak
-          </button>
-          <button
-            onClick={handleResetStreak}
-            disabled={resettingStreak}
-            style={{ fontSize: 14, color: 'var(--hint)', background: 'none', padding: '10px 0' }}
-          >
-            Dismiss
-          </button>
-        </div>
+        </Sheet>
       )}
 
       {/* Goal picker sheet */}

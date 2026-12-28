@@ -11,7 +11,7 @@ export default function SyncBadge({ style }) {
       title="Saved on this device. Will upload when you're back online — tap to retry now."
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 5,
-        fontSize: 10, fontWeight: 700,
+        fontSize: 12, lineHeight: '16px', fontWeight: 600,
         color: 'var(--warn-tx)', background: 'var(--warn-bg)', border: '1px solid rgba(245,158,11,.25)',
         borderRadius: 999, padding: '3px 8px', whiteSpace: 'nowrap', ...style,
       }}

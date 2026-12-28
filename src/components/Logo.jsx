@@ -20,7 +20,7 @@ export default function Logo({ size = 40, wordmark = true, color = 'var(--text)'
       <LogoMark size={size} />
       {wordmark && (
         <span style={{
-          fontFamily: 'var(--font-num)', fontStyle: 'italic', fontWeight: 700,
+          fontFamily: 'var(--font-brand)', fontStyle: 'italic', fontWeight: 700,
           fontSize: size * 0.82, lineHeight: 1, letterSpacing: '0.01em', color,
         }}>GymLog</span>
       )}

@@ -1,4 +1,5 @@
 import NumField from './NumField.jsx'
+import { CheckIcon } from '../icons.jsx'
 import { toDisplay, fromDisplay } from '../../lib/units.js'
 
 export const SET_GRID = '30px minmax(0,1fr) 76px 64px 44px'
@@ -43,17 +44,15 @@ export default function SetRow({ set, index, prev, unit, onLog, onUndo, onChange
         disabled={!done && !set.reps}
         aria-label={done ? `Undo set ${index + 1}` : `Log set ${index + 1}`}
         style={{
-          width: 44, height: 44, borderRadius: 12, justifySelf: 'end',
+          width: 44, height: 44, borderRadius: 22, justifySelf: 'end',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: done ? (set.pr ? 'var(--amber)' : 'var(--green)') : 'var(--surface3)',
+          background: done ? (set.pr ? 'var(--amber)' : 'var(--green)') : 'var(--fill)',
           color: done ? 'var(--green-ink)' : 'var(--text-2)',
           opacity: !done && !set.reps ? 0.5 : 1,
           animation: done ? 'setDone .3s ease' : 'none',
         }}
       >
-        <svg width="20" height="20" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M2.5 8.5l3.5 3.5 7.5-8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <CheckIcon size={22} />
       </button>
     </div>
   )

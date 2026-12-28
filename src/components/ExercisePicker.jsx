@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { SearchIcon, PlusIcon } from './icons.jsx'
 
 const MUSCLE_GROUPS = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core']
 
@@ -12,12 +13,10 @@ export default function ExercisePicker({ user, onSelect, onClose, existingIds = 
   const [newName, setNewName] = useState('')
   const [newGroup, setNewGroup] = useState('chest')
   const [saving, setSaving] = useState(false)
-  const inputRef = useRef(null)
   const newNameRef = useRef(null)
 
   useEffect(() => {
     load()
-    setTimeout(() => inputRef.current?.focus(), 100)
   }, [])
 
   useEffect(() => {
@@ -59,93 +58,54 @@ export default function ExercisePicker({ user, onSelect, onClose, existingIds = 
   const others = filtered.filter(e => !recentSet.has(e.id))
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(0,0,0,.75)', display: 'flex', flexDirection: 'column' }}>
-      <div onClick={onClose} style={{ flex: '0 0 60px' }} />
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: 'var(--surface)', borderRadius: '16px 16px 0 0', border: '1px solid var(--line)', borderBottom: 'none', overflow: 'hidden' }}>
-        {/* Handle */}
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 0 4px' }}>
-          <div style={{ width: 32, height: 3, borderRadius: 99, background: 'var(--surface3)' }} />
+    <div style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(0,0,0,.5)', display: 'flex', flexDirection: 'column', animation: 'fade .18s ease' }}>
+      <div onClick={onClose} style={{ flex: 'none', height: 'calc(var(--inset-top) + 10px)' }} />
+      <div role="dialog" aria-modal="true" aria-label="Add exercise" style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: 480, margin: '0 auto', display: 'flex', flexDirection: 'column', background: '#111113', borderRadius: '34px 34px 0 0', overflow: 'hidden', animation: 'slideUp .32s cubic-bezier(.32,.72,0,1)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', padding: '14px 16px 12px' }}>
+          <button onClick={() => creating ? setCreating(false) : onClose()} className="bar-btn" style={{ background: 'var(--fill)', justifySelf: 'start' }}>{creating ? 'Back' : 'Cancel'}</button>
+          <span className="headline">{creating ? 'New Exercise' : 'Add Exercise'}</span>
+          {creating
+            ? <button onClick={saveNew} disabled={!newName.trim() || saving} className="bar-btn btn-primary" style={{ justifySelf: 'end', fontWeight: 600, color: 'var(--green-ink)', opacity: newName.trim() && !saving ? 1 : .4 }}>{saving ? 'Adding…' : 'Add'}</button>
+            : <button onClick={() => { setCreating(true); setNewName(query) }} className="icon-btn" aria-label="New exercise" style={{ background: 'var(--fill)', justifySelf: 'end' }}><PlusIcon /></button>}
         </div>
 
-        {/* Search */}
-        <div style={{ padding: '8px 16px 10px', display: 'flex', gap: 8, alignItems: 'center' }}>
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg)', borderRadius: 10, border: '1px solid var(--line)', padding: '10px 12px' }}>
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-              <circle cx="6.5" cy="6.5" r="5" stroke="#444" strokeWidth="1.5" />
-              <path d="M10 10L14 14" stroke="#444" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
-            <input
-              ref={inputRef}
-              type="text" value={query} onChange={e => setQuery(e.target.value)}
-              placeholder="Search exercises…"
-              style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', fontSize: 14, color: 'var(--text)' }}
-            />
+        {creating ? (
+          <div style={{ flex: 1, overflowY: 'auto' }}>
+            <div className="list">
+              <input ref={newNameRef} value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => e.key === 'Enter' && saveNew()}
+                className="field" placeholder="Name" aria-label="Exercise name" style={{ background: 'transparent' }} />
+            </div>
+            <h2 className="group-header">Muscle group</h2>
+            <div role="radiogroup" aria-label="Muscle group" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8, margin: '0 16px' }}>
+              {MUSCLE_GROUPS.map(g => (
+                <button key={g} className="chip" role="radio" aria-checked={newGroup === g} aria-pressed={newGroup === g} onClick={() => setNewGroup(g)} style={{ minHeight: 44, justifyContent: 'center' }}>{g}</button>
+              ))}
+            </div>
           </div>
-          <button onClick={onClose} style={{ padding: '10px 12px', borderRadius: 10, fontSize: 13, fontWeight: 500, background: 'var(--surface2)', color: 'var(--text-3)', border: '1px solid var(--line)' }}>
-            Cancel
-          </button>
-        </div>
-
-        {/* Content */}
-        <div style={{ flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
-          {creating ? (
-            <div style={{ padding: '8px 16px 32px' }}>
-              <p style={{ fontSize: 11, fontWeight: 500, letterSpacing: '.07em', color: 'var(--green)', marginBottom: 14 }}>New Exercise</p>
-              <input
-                ref={newNameRef}
-                value={newName} onChange={e => setNewName(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && saveNew()}
-                placeholder="Exercise name…"
-                style={{ width: '100%', padding: '12px 14px', borderRadius: 10, fontSize: 14, background: 'var(--bg)', border: '1px solid var(--line)', color: 'var(--text)', outline: 'none', marginBottom: 16 }}
-              />
-              <p style={{ fontSize: 11, color: 'var(--text-3)', letterSpacing: '.06em', marginBottom: 10 }}>Muscle Group</p>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8, marginBottom: 24 }}>
-                {MUSCLE_GROUPS.map(g => (
-                  <button key={g} onClick={() => setNewGroup(g)} style={{
-                    padding: '10px 0', borderRadius: 10, fontSize: 13, fontWeight: 500, textTransform: 'capitalize',
-                    background: newGroup === g ? 'rgba(34,197,94,.1)' : 'var(--bg)',
-                    color: newGroup === g ? 'var(--green)' : 'var(--text-3)',
-                    border: newGroup === g ? '1px solid rgba(34,197,94,.3)' : '1px solid var(--line)',
-                  }}>{g}</button>
-                ))}
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={() => { setCreating(false); setNewName('') }} style={{ flex: 1, padding: 13, borderRadius: 10, fontWeight: 500, fontSize: 14, background: 'var(--surface2)', color: 'var(--text-3)', border: '1px solid var(--line)' }}>
-                  Back
-                </button>
-                <button onClick={saveNew} disabled={!newName.trim() || saving} style={{
-                  flex: 2, padding: 13, borderRadius: 10, fontWeight: 500, fontSize: 14,
-                  background: newName.trim() ? 'var(--green)' : 'var(--surface2)',
-                  color: newName.trim() ? 'var(--green-ink)' : 'var(--text-3)',
-                  opacity: saving ? .6 : 1,
-                }}>{saving ? 'Saving…' : 'Add & Select'}</button>
-              </div>
+        ) : (
+          <>
+            <label className="search" style={{ margin: '0 16px 4px', flexShrink: 0 }}>
+              <SearchIcon />
+              <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search exercises" aria-label="Search exercises" />
+            </label>
+            <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', paddingBottom: 'calc(var(--inset-bottom) + 24px)' }}>
+              {loading ? (
+                <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 48 }}><div className="spinner" /></div>
+              ) : (
+                <>
+                  {recents.length > 0 && <Section title="Recent" items={recents} onSelect={onSelect} />}
+                  {others.length > 0 && <Section title={recents.length > 0 ? 'All exercises' : 'Exercises'} items={others} onSelect={onSelect} />}
+                  {recents.length + others.length === 0 && (
+                    <div style={{ textAlign: 'center', padding: '48px 32px 0' }}>
+                      <div className="section-title">No Results</div>
+                      <button className="btn btn-tinted" style={{ marginTop: 16 }} onClick={() => { setCreating(true); setNewName(query) }}>Create “{query}”</button>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
-          ) : loading ? (
-            <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 40 }}>
-              <div style={{ width: 22, height: 22, border: '2px solid var(--line)', borderTopColor: 'var(--green)', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
-            </div>
-          ) : (
-            <>
-              {!query && recents.length > 0 && <Section title="Recent" items={recents} onSelect={onSelect} />}
-              {others.length > 0
-                ? <Section title={!query && recents.length > 0 ? 'All Exercises' : ''} items={others} onSelect={onSelect} />
-                : <div style={{ textAlign: 'center', paddingTop: 36, color: 'var(--text-3)' }}>
-                    <p style={{ fontSize: 13 }}>No match</p>
-                  </div>
-              }
-              <button onClick={() => { setCreating(true); setNewName(query) }} style={{
-                width: '100%', padding: '14px 16px', borderTop: '1px solid var(--line)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                color: 'var(--green)', fontWeight: 500, fontSize: 13, minHeight: 48,
-              }}>
-                <span style={{ fontSize: 16 }}>+</span>
-                {query ? `Create "${query}"` : 'Create new exercise'}
-              </button>
-            </>
-          )}
-          <div style={{ height: 32 }} />
-        </div>
+          </>
+        )}
       </div>
     </div>
   )
@@ -153,22 +113,16 @@ export default function ExercisePicker({ user, onSelect, onClose, existingIds = 
 
 function Section({ title, items, onSelect }) {
   return (
-    <div>
-      {title && (
-        <p style={{ padding: '10px 16px 4px', fontSize: 11, color: 'var(--text-3)', letterSpacing: '.07em' }}>{title}</p>
-      )}
-      {items.map((ex, i) => (
-        <button key={ex.id} onClick={() => onSelect(ex)} style={{
-          width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '13px 16px', minHeight: 48, textAlign: 'left',
-          borderTop: i === 0 && !title ? 'none' : '1px solid var(--line)',
-        }}>
-          <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>{ex.name}</span>
-          <span style={{ fontSize: 10, color: 'var(--text-3)', letterSpacing: '.06em', background: 'var(--surface2)', padding: '2px 7px', borderRadius: 6 }}>
-            {ex.muscle_group}
-          </span>
-        </button>
-      ))}
-    </div>
+    <>
+      <h2 className="group-header" style={{ marginTop: 20 }}>{title}</h2>
+      <div className="list">
+        {items.map(ex => (
+          <button key={ex.id} className="row" onClick={() => onSelect(ex)}>
+            <span className="row-main ellipsis">{ex.name}</span>
+            <span className="row-value" style={{ fontSize: 15, textTransform: 'capitalize' }}>{ex.muscle_group}</span>
+          </button>
+        ))}
+      </div>
+    </>
   )
 }

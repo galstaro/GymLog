@@ -44,19 +44,11 @@ export default function MilestoneCelebration({ milestone, totalCount, onDismiss 
       <Confetti />
       <div style={{
         position: 'fixed', inset: 0, zIndex: 201,
-        background: 'rgba(0,0,0,0.93)',
+        background: 'rgba(0,0,0,.96)',
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         padding: '0 32px',
         animation: 'fadeUp .3s ease',
       }}>
-        {/* Glow orb behind icon */}
-        <div style={{
-          position: 'absolute', top: '20%', left: '50%', transform: 'translateX(-50%)',
-          width: 280, height: 280, borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(74,222,128,.22) 0%, transparent 65%)',
-          pointerEvents: 'none', animation: 'glowPulse 2s ease-in-out infinite',
-        }} />
-
         {/* Badge icon */}
         <div style={{
           fontSize: 100, lineHeight: 1, marginBottom: 28,
@@ -68,22 +60,21 @@ export default function MilestoneCelebration({ milestone, totalCount, onDismiss 
 
         {/* Label */}
         <div style={{
-          fontSize: 11, fontWeight: 700, color: 'var(--green)', marginBottom: 10,
+          fontSize: 15, lineHeight: '20px', fontWeight: 600, color: 'var(--green)', marginBottom: 6,
         }}>
-          Milestone Unlocked
+          Milestone unlocked
         </div>
 
         {/* Title */}
         <div style={{
-          fontSize: 38, fontWeight: 900, color: 'var(--text)',
-          letterSpacing: -1.4, textAlign: 'center', lineHeight: 1.1, marginBottom: 14,
+          fontSize: 34, lineHeight: '41px', fontWeight: 700, textAlign: 'center', marginBottom: 8,
         }}>
           {milestone.title}
         </div>
 
         {/* Stat */}
         <div style={{
-          fontSize: 15, color: 'var(--muted)', textAlign: 'center', marginBottom: 52,
+          fontSize: 17, color: 'var(--text-2)', textAlign: 'center', marginBottom: 52,
         }}>
           {milestoneLabel(milestone, getUnit())}
         </div>
@@ -91,20 +82,14 @@ export default function MilestoneCelebration({ milestone, totalCount, onDismiss 
         {/* CTA */}
         <button
           onClick={onDismiss}
-          style={{
-            width: '100%', maxWidth: 320, padding: '17px 0', borderRadius: 16,
-            fontSize: 17, fontWeight: 900, color: 'var(--green-ink)',
-            background: 'var(--green)',
-            boxShadow: 'none',
-            letterSpacing: -0.3,
-          }}
+          className="btn btn-primary" style={{ width: '100%', maxWidth: 320 }}
         >
-          Awesome!
+          {totalCount > 1 ? 'Next' : 'Done'}
         </button>
 
         {totalCount > 1 && (
-          <div style={{ fontSize: 12, color: 'var(--hint)', marginTop: 16 }}>
-            + {totalCount - 1} more milestone{totalCount - 1 !== 1 ? 's' : ''} unlocked
+          <div style={{ fontSize: 13, color: 'var(--text-3)', marginTop: 16 }}>
+            {totalCount - 1} more unlocked
           </div>
         )}
       </div>

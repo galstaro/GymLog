@@ -125,14 +125,7 @@ export default function WorkoutShareModal({ shareData, onContinue }) {
         <button
           onClick={handleShare}
           disabled={sharing}
-          style={{
-            width: '100%', height: 52, borderRadius: 16,
-            fontSize: 16, fontWeight: 900, color: 'var(--green-ink)',
-            background: sharing ? 'var(--surface2)' : 'var(--green)',
-            letterSpacing: -0.3,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-            transition: 'background .15s',
-          }}
+          className="btn btn-primary" style={{ width: '100%' }}
         >
           {sharing ? (
             <div style={{ width: 18, height: 18, border: '2px solid var(--text-3)', borderTopColor: 'var(--text)', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
@@ -148,7 +141,7 @@ export default function WorkoutShareModal({ shareData, onContinue }) {
 
         <button
           onClick={onContinue}
-          style={{ fontSize: 13, color: 'var(--text-3)', background: 'none', padding: '6px 0' }}
+          className="btn btn-ghost" style={{ width: '100%', minHeight: 44 }}
         >
           Skip
         </button>
