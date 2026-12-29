@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { cached } from '../lib/offline.js'
 import { useAuth } from '../hooks/useAuth.jsx'
 import { MILESTONES, milestoneLabel } from '../lib/milestones.js'
 import BottomNav from '../components/BottomNav.jsx'
@@ -29,9 +30,9 @@ export default function MilestonesPage() {
     if (!user) return
     async function load() {
       const [mRes, sRes] = await Promise.all([
-        supabase.from('user_milestones').select('milestone_id, unlocked_at').eq('user_id', user.id),
-        supabase.from('user_settings').select('current_streak, longest_streak, total_workouts, total_volume_kg')
-          .eq('user_id', user.id).maybeSingle(),
+        cached(supabase.from('user_milestones').select('milestone_id, unlocked_at').eq('user_id', user.id)),
+        cached(supabase.from('user_settings').select('current_streak, longest_streak, total_workouts, total_volume_kg')
+          .eq('user_id', user.id).maybeSingle()),
       ])
       const map = new Map()
       for (const m of (mRes.data || [])) map.set(m.milestone_id, m.unlocked_at)

@@ -9,9 +9,11 @@ import { fmtVolume } from '../lib/units.js'
 import Onboarding from '../components/Onboarding.jsx'
 import { computeStreakStatus, isStreakBroken, maybeNotifyStreak } from '../lib/streaks.js'
 import { getLocalDateStr, workoutTitle } from '../lib/workoutHelpers.js'
-import { flushWithTimeout, pendingCount } from '../lib/syncQueue.js'
+import { flushWithTimeout, pendingCount, pendingRows } from '../lib/syncQueue.js'
 import { processPendingCompletions } from '../lib/completion.js'
-import { listTemplates, templatePlan, hasActiveWorkout } from '../lib/templates.js'
+import { cached } from '../lib/offline.js'
+import { listExercises, withPending, saveHistoryForOffline } from '../lib/history.js'
+import { listTemplates, templatePlan, hasActiveWorkout, activeWorkoutId } from '../lib/templates.js'
 import SyncBadge from '../components/SyncBadge.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import Sheet from '../components/Sheet.jsx'
@@ -95,9 +97,16 @@ export default function Dashboard() {
 
   useEffect(() => { if (user) load() }, [user, location.key])
 
+  // Signal's back: swap what was saved on the phone for the latest
+  useEffect(() => {
+    if (!user) return
+    window.addEventListener('online', load)
+    return () => window.removeEventListener('online', load)
+  }, [user])
+
   async function load() {
     // Upload anything logged offline first so the numbers below include it.
-    await flushWithTimeout(3000)
+    await flushWithTimeout(2000)
     if (pendingCount() === 0) processPendingCompletions(user.id).catch(() => {})
 
     const today = new Date()
@@ -107,18 +116,24 @@ export default function Dashboard() {
     weekStartDate.setHours(0, 0, 0, 0)
     const weekStart = getMondayStr()
 
-    const [wRes, sRes] = await Promise.all([
-      supabase.from('workouts').select('*')
-        .eq('user_id', user.id).order('date', { ascending: false }).limit(20),
-      supabase.from('sets').select('weight_kg, reps, workout_id')
-        .eq('user_id', user.id).gte('created_at', weekStartDate.toISOString()),
+    const [wRes, sRes, settingsRes, templates, exercises] = await Promise.all([
+      cached(supabase.from('workouts').select('*')
+        .eq('user_id', user.id).order('date', { ascending: false }).limit(20)),
+      cached(supabase.from('sets').select('id, weight_kg, reps, workout_id')
+        .eq('user_id', user.id).gte('created_at', weekStartDate.toISOString())),
+      cached(supabase.from('user_settings')
+        .select('*').eq('user_id', user.id).maybeSingle()),
+      listTemplates(user.id),
+      listExercises(user.id),
     ])
 
-    const settingsRes = await supabase.from('user_settings')
-      .select('*').eq('user_id', user.id).maybeSingle()
-
-    const workouts = wRes.data || []
-    const sets = sRes.data || []
+    // Workouts finished without signal count right away, not once they upload
+    const pendingSets = pendingRows('sets')
+    const active = activeWorkoutId()
+    const waiting = pendingRows('workouts').filter(w => w.id !== active && pendingSets.some(s => s.workout_id === w.id))
+    const saved = wRes.data || []
+    const workouts = withPending(saved, waiting).sort((a, b) => b.date.localeCompare(a.date))
+    const sets = withPending(sRes.data, pendingSets.filter(s => s.created_at >= weekStartDate.toISOString()))
     const settings = settingsRes.data || {}
     const goal = settings.weekly_workout_goal ?? null
 
@@ -143,14 +158,17 @@ export default function Dashboard() {
 
     // Recent workouts enriched — one query for all their sets instead of 2 per workout
     const recent = workouts.slice(0, 5)
-    const { data: recentSets } = recent.length
-      ? await supabase.from('sets')
-        .select('workout_id, exercise_id, weight_kg, reps, exercises(name, muscle_group)')
-        .in('workout_id', recent.map(w => w.id))
-        .order('created_at')
+    // Asked by the server's own five, so the question (and the saved answer) stays the same offline
+    const { data: savedSets } = saved.length
+      ? await cached(supabase.from('sets')
+        .select('id, workout_id, exercise_id, weight_kg, reps, exercises(name, muscle_group)')
+        .in('workout_id', saved.slice(0, 5).map(w => w.id))
+        .order('created_at'))
       : { data: [] }
+    const byId = new Map((exercises || []).map(e => [e.id, e]))
+    const recentSets = withPending(savedSets, pendingSets.map(s => ({ ...s, exercises: byId.get(s.exercise_id) })))
     const recentWorkouts = recent.map(w => {
-      const wSets = (recentSets || []).filter(s => s.workout_id === w.id)
+      const wSets = recentSets.filter(s => s.workout_id === w.id)
       const exMap = new Map()
       for (const s of wSets) if (!exMap.has(s.exercise_id)) exMap.set(s.exercise_id, s.exercises)
       const plan = [...exMap.keys()].map(id => ({ exercise_id: id, sets: wSets.filter(s => s.exercise_id === id).length }))
@@ -164,10 +182,10 @@ export default function Dashboard() {
     const streakStatus = computeStreakStatus(settings, workoutsThisWeek)
     const longestStreak = settings.longest_streak || 0
 
-    const templates = await listTemplates(user.id)
     const lastWithExercises = recentWorkouts.find(w => w.plan.length > 0)
 
-    setData({ goal: goal ?? 3, workoutsThisWeek, weekDays, weekVolume, recentWorkouts, streakStatus, longestStreak, settings, templates, lastWorkout: lastWithExercises })
+    setData({ goal: goal ?? 3, workoutsThisWeek, weekDays, weekVolume, recentWorkouts, streakStatus, longestStreak, settings, templates, lastWorkout: lastWithExercises, failed: !!wRes.error })
+    if (!wRes.error) saveHistoryForOffline(user.id, saved[0]).catch(() => {})
 
     // Streak break detection
     if (isStreakBroken(settings)) setStreakBroken(true)
@@ -175,7 +193,8 @@ export default function Dashboard() {
     // Saturday 18:00 notification
     maybeNotifyStreak(streakStatus.remaining)
 
-    if (goal === null) {
+    // Not loaded is not the same as not set
+    if (goal === null && !settingsRes.error) {
       setIsFirstTimeGoal(true)
       if (localStorage.getItem(ONBOARDED_KEY) === '1') {
         setShowGoalPicker(true)
@@ -293,8 +312,8 @@ export default function Dashboard() {
         </>
       ) : (
         <div style={{ textAlign: 'center', padding: '40px 32px 0' }}>
-          <div className="section-title" style={{ marginBottom: 6 }}>No Workouts Yet</div>
-          <div className="subhead">Finish your first one and it shows up here.</div>
+          <div className="section-title" style={{ marginBottom: 6 }}>{data.failed ? 'Couldn’t Load Your Workouts' : 'No Workouts Yet'}</div>
+          <div className="subhead">{data.failed ? 'They’ll be back when you have signal. You can still start a workout, and it will be saved.' : 'Finish your first one and it shows up here.'}</div>
         </div>
       )}
 

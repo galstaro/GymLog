@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { clearSavedReads } from '../lib/offline.js'
 import { missingDefaults, copyCandidates, removableCopies } from '../lib/exercises'
 import { setUser as setSentryUser } from '../lib/sentry.js'
 import { adoptUnit } from '../lib/units.js'
@@ -19,7 +20,10 @@ export function useAuth() {
       setLoading(false)
     })
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      // Without signal the first event can arrive with no session. Only a real sign-out counts.
+      if (!session && event !== 'SIGNED_OUT') return
+      if (event === 'SIGNED_OUT') clearSavedReads()
       setUser(session?.user ?? null)
       setSentryUser(session?.user ?? null)
       if (session?.user) ensureExercises(session.user.id)

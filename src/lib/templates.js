@@ -5,12 +5,13 @@
 // Until that migration has run, templates still work as a plain list of exercises.
 
 import { supabase } from './supabase'
+import { cached } from './offline.js'
 
 export async function listTemplates(userId) {
-  const { data, error } = await supabase.from('workout_templates')
+  const { data, error } = await cached(supabase.from('workout_templates')
     .select('*')
     .eq('user_id', userId)
-    .order('created_at', { ascending: true })
+    .order('created_at', { ascending: true }))
   if (error) return []
   return data || []
 }
@@ -50,6 +51,11 @@ export function updateTemplate(id, name, plan) {
 export async function deleteTemplate(id) {
   const { error } = await supabase.from('workout_templates').delete().eq('id', id)
   return !error
+}
+
+/** Id of the workout in progress, once it has a set. */
+export function activeWorkoutId() {
+  try { return JSON.parse(localStorage.getItem('gymlog_active_workout'))?.workoutId ?? null } catch { return null }
 }
 
 /** Is a workout already in progress? Starting another would be ignored by the logger. */

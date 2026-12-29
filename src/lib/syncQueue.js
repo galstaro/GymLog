@@ -62,10 +62,26 @@ export function subscribe(fn) {
   return () => listeners.delete(fn)
 }
 
+/** Rows of one table as they will be once the queue has uploaded. */
+export function pendingRows(table) {
+  const rows = new Map()
+  for (const op of queue) {
+    if (op.table !== table) continue
+    if (op.action === 'upsert') for (const v of [].concat(op.values)) rows.set(v.id, { ...rows.get(v.id), ...v })
+    else for (const [id, row] of rows) {
+      if (!Object.entries(op.match || {}).every(([k, v]) => row[k] === v)) continue
+      if (op.action === 'delete') rows.delete(id)
+      else rows.set(id, { ...row, ...op.values })
+    }
+  }
+  return [...rows.values()]
+}
+
 // No error code = fetch never reached PostgREST (offline, DNS, timeout).
-// PGRST301 = expired JWT; supabase-js refreshes it, so try again later.
+// 401 = expired sign-in, which supabase-js renews. The rest: server busy or restarting.
+const TRY_LATER = new Set([401, 408, 429, 502, 503, 504])
 function isTransient(error) {
-  return !error.code || error.code === 'PGRST301'
+  return !error.code || error.code === 'PGRST301' || TRY_LATER.has(error.status) || error.status >= 520
 }
 
 async function run(op) {
@@ -77,8 +93,8 @@ async function run(op) {
   else return null
   if (op.match) for (const [k, v] of Object.entries(op.match)) q = q.eq(k, v)
   try {
-    const { error } = await q
-    return error
+    const { error, status } = await q
+    return error && { ...error, message: error.message, status }
   } catch (e) {
     return { message: String(e) }
   }

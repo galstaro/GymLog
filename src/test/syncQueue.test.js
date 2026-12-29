@@ -89,3 +89,24 @@ describe('syncQueue', () => {
     expect(q.pendingCount()).toBe(1)
   })
 })
+
+describe('pendingRows', () => {
+  it('folds queued writes into the rows they will become', async () => {
+    nextResult = () => ({ error: { message: 'offline' } })
+    const q = await fresh()
+    q.enqueue({ table: 'workouts', action: 'upsert', values: { id: 'w' } })
+    q.enqueue({ table: 'sets', action: 'upsert', values: { id: 'a', workout_id: 'w', reps: 5 } })
+    q.enqueue({ table: 'sets', action: 'upsert', values: { id: 'b', workout_id: 'w', reps: 6 } })
+    q.enqueue({ table: 'sets', action: 'delete', match: { id: 'a' } })
+    q.enqueue({ table: 'workouts', action: 'update', values: { duration_seconds: 9 }, match: { id: 'w' } })
+    expect(q.pendingRows('sets').map(r => r.id)).toEqual(['b'])
+    expect(q.pendingRows('workouts')).toEqual([{ id: 'w', duration_seconds: 9 }])
+  })
+  it('keeps a write when the server is busy or the sign-in expired', async () => {
+    nextResult = () => ({ error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 })
+    const q = await fresh()
+    q.enqueue({ table: 'sets', action: 'upsert', values: { id: 'keep' } })
+    await q.flush()
+    expect(q.pendingRows('sets').map(r => r.id)).toContain('keep')
+  })
+})

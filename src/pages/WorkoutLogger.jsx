@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { enqueue, dropTagged, flush, uuid } from '../lib/syncQueue.js'
-import { bestOf, isPersonalRecord, withSet, getRest, setRestFor } from '../lib/strength.js'
+import { isPersonalRecord, withSet, getRest, setRestFor } from '../lib/strength.js'
 import { useUnit } from '../hooks/useUnit.js'
 import SyncBadge from '../components/SyncBadge.jsx'
 import { useAuth } from '../hooks/useAuth.jsx'
@@ -16,6 +16,8 @@ import ExerciseBlock from '../components/workout/ExerciseBlock.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import Sheet from '../components/Sheet.jsx'
 import { ListIcon, PlusIcon } from '../components/icons.jsx'
+import { cached } from '../lib/offline.js'
+import { listExercises, exerciseHistory } from '../lib/history.js'
 import { listTemplates, templatePlan } from '../lib/templates.js'
 import { groupSessions, suggestNext, carryWeight } from '../lib/progression.js'
 
@@ -87,7 +89,7 @@ export default function WorkoutLogger() {
   // plan: [{ exercise_id, sets, reps }]; sets and reps may be null (older templates)
   async function loadTemplate(plan) {
     setStarting(true)
-    const { data } = await supabase.from('exercises').select('*').in('id', plan.map(p => p.exercise_id))
+    const data = await listExercises(user.id)
     setStarting(false)
     if (!data) return
     const byId = Object.fromEntries(data.map(e => [e.id, e]))
@@ -138,7 +140,7 @@ export default function WorkoutLogger() {
     if (workoutIdRef.current) return workoutIdRef.current
     const id = uuid()
     workoutIdRef.current = id
-    enqueue({ table: 'workouts', action: 'upsert', tag: id, values: { id, user_id: user.id, date: getLocalDateStr() } })
+    enqueue({ table: 'workouts', action: 'upsert', tag: id, values: { id, user_id: user.id, date: getLocalDateStr(), created_at: new Date().toISOString() } })
     return id
   }
 
@@ -147,22 +149,11 @@ export default function WorkoutLogger() {
     if (startRef.current === null) startRef.current = Date.now()
     setBlocks(prev => [...prev, { exercise, sets: blankSets(target), lastSets: [], prevVolume: 0, rest: getRest(exercise.id) }])
 
-    const [lastRes, histRes] = await Promise.all([
-      supabase.from('sets').select('weight_kg, reps, workout_id, set_number, created_at')
-        .eq('user_id', user.id).eq('exercise_id', exercise.id)
-        .order('created_at', { ascending: false }).limit(80),
-      supabase.from('sets').select('weight_kg, reps')
-        .eq('user_id', user.id).eq('exercise_id', exercise.id)
-        .order('weight_kg', { ascending: false }).limit(1000),
-    ])
-
-    const sessions = groupSessions((lastRes.data || []).filter(s => s.workout_id !== workoutIdRef.current))
+    const { rows, best } = await exerciseHistory(user.id, exercise.id)
+    const sessions = groupSessions(rows.filter(s => s.workout_id !== workoutIdRef.current))
     const lastSets = sessions[0]?.sets || []
     const prevVolume = lastSets.reduce((sum, s) => sum + s.weight_kg * s.reps, 0)
     const suggestion = suggestNext({ sessions, unit, targetReps: target?.reps, setCount: target?.sets })
-
-    // If history couldn't load (offline) leave best undefined so we don't fake PRs.
-    const best = histRes.error ? undefined : bestOf(histRes.data)
 
     setBlocks(prev => prev.map(b => {
       if (b.exercise.id !== exercise.id) return b
@@ -196,6 +187,7 @@ export default function WorkoutLogger() {
         id: setId, user_id: user.id, workout_id: workoutId,
         exercise_id: block.exercise.id,
         set_number: si + 1, weight_kg: weight, reps: set.reps,
+        created_at: new Date().toISOString(),   // when it was lifted, not when it uploads
       },
     })
     const restSecs = block.rest || getRest(block.exercise.id)
@@ -342,8 +334,8 @@ export default function WorkoutLogger() {
       }
       flush()
 
-      const { data: settings } = await supabase.from('user_settings')
-        .select('current_streak, total_workouts').eq('user_id', user.id).maybeSingle()
+      const { data: settings } = await cached(supabase.from('user_settings')
+        .select('current_streak, total_workouts').eq('user_id', user.id).maybeSingle())
         .then(r => r, () => ({ data: null }))
 
       const totalVolume = Math.round(exerciseSummary.reduce((s, e) => s + e.volume, 0))

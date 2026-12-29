@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { cached } from '../lib/offline.js'
+import { listExercises, exerciseHistory, withPending } from '../lib/history.js'
+import { pendingRows } from '../lib/syncQueue.js'
+import { getLocalDateStr } from '../lib/workoutHelpers.js'
 import { useAuth } from '../hooks/useAuth.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import PageHeader from '../components/PageHeader.jsx'
@@ -122,17 +126,20 @@ export default function ExerciseProgress() {
   useEffect(() => { if (user) load() }, [user, id])
 
   async function load() {
-    const [exRes, setsRes] = await Promise.all([
-      supabase.from('exercises').select('*').eq('id', id).single(),
-      supabase.from('sets').select('weight_kg, reps, workout_id, created_at, workouts(date)')
+    const [exercises, setsRes] = await Promise.all([
+      listExercises(user.id),
+      cached(supabase.from('sets').select('id, weight_kg, reps, workout_id, created_at, workouts(date)')
         .eq('user_id', user.id).eq('exercise_id', id)
-        .order('created_at', { ascending: true }),
+        .order('created_at', { ascending: true })),
     ])
-    setExercise(exRes.data)
+    setExercise(exercises?.find(e => e.id === id))
+    // Never opened before and no signal: the saved history has the same sets
+    const rows = setsRes.error ? (await exerciseHistory(user.id, id)).rows
+      : withPending(setsRes.data, pendingRows('sets').filter(s => s.exercise_id === id))
 
     const byWorkout = {}
-    for (const s of (setsRes.data || [])) {
-      const date = s.workouts?.date || s.created_at?.split('T')[0]
+    for (const s of rows) {
+      const date = s.workouts?.date || getLocalDateStr(new Date(s.created_at))
       if (!byWorkout[date]) byWorkout[date] = { date, sets: [], maxWeight: 0, volume: 0, e1rm: 0 }
       byWorkout[date].sets.push(s)
       if (!byWorkout[date].top || s.weight_kg > byWorkout[date].top.weight_kg || (s.weight_kg === byWorkout[date].top.weight_kg && s.reps > byWorkout[date].top.reps)) byWorkout[date].top = s

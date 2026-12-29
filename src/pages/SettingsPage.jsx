@@ -6,6 +6,7 @@ import PageHeader from '../components/PageHeader.jsx'
 import Sheet from '../components/Sheet.jsx'
 import TemplateEditor from '../components/TemplateEditor.jsx'
 import { ChevronRight, PlusIcon } from '../components/icons.jsx'
+import { listExercises } from '../lib/history.js'
 import { listTemplates, templatePlan, saveTemplate, updateTemplate, deleteTemplate } from '../lib/templates.js'
 import { exportWorkoutsCsv } from '../lib/exportCsv.js'
 import { flushWithTimeout, pendingCount } from '../lib/syncQueue.js'
@@ -64,7 +65,7 @@ export default function SettingsPage() {
 
   async function openTemplate(t) {
     const plan = templatePlan(t)
-    const { data } = await supabase.from('exercises').select('id, name').in('id', plan.map(p => p.exercise_id))
+    const data = await listExercises(user.id)
     if (!data) return
     const names = Object.fromEntries(data.map(e => [e.id, e.name]))
     setEditing({ id: t.id, name: t.name, rows: plan.filter(p => names[p.exercise_id]).map(p => ({ ...p, name: names[p.exercise_id] })) })

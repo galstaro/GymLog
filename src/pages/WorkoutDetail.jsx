@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { cached } from '../lib/offline.js'
+import { listExercises, withPending } from '../lib/history.js'
+import { pendingRows, dropTagged, enqueue, flushWithTimeout } from '../lib/syncQueue.js'
+import { forgetCompletion } from '../lib/completion.js'
 import { useAuth } from '../hooks/useAuth.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import PageHeader from '../components/PageHeader.jsx'
@@ -78,6 +82,7 @@ export default function WorkoutDetail() {
   const [loading, setLoading] = useState(true)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const [editMode, setEditMode] = useState(false)
   const [editingBlock, setEditingBlock] = useState(null) // index | null
   const [saving, setSaving] = useState(false)
@@ -88,15 +93,20 @@ export default function WorkoutDetail() {
 
   async function load() {
     const [wRes, sRes] = await Promise.all([
-      supabase.from('workouts').select('*').eq('id', id).single(),
-      supabase.from('sets').select('*, exercises(name, muscle_group)')
-        .eq('workout_id', id).order('created_at'),
+      cached(supabase.from('workouts').select('*').eq('id', id).maybeSingle()),
+      cached(supabase.from('sets').select('*, exercises(name, muscle_group)')
+        .eq('workout_id', id).order('created_at')),
     ])
-    setWorkout(wRes.data)
+    // Finished without signal and still waiting to upload? Show it from the queue.
+    const waiting = pendingRows('sets').filter(s => s.workout_id === id)
+    const names = waiting.length ? new Map((await listExercises(user.id) || []).map(e => [e.id, e])) : new Map()
+    const sets = withPending(sRes.data, waiting.map(s => ({ ...s, exercises: names.get(s.exercise_id) })))
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    setWorkout(pendingRows('workouts').find(w => w.id === id) || wRes.data)
 
     // Group sets by exercise
     const map = {}
-    for (const s of (sRes.data || [])) {
+    for (const s of sets) {
       const eid = s.exercise_id
       if (!map[eid]) map[eid] = { exercise: s.exercises, sets: [] }
       map[eid].sets.push(s)
@@ -124,10 +134,23 @@ export default function WorkoutDetail() {
 
   async function deleteWorkout() {
     setDeleting(true)
+    setDeleteError('')
+
+    // Not uploaded yet: forget it here, and clean up whatever part did land
+    if (pendingRows('workouts').some(w => w.id === id)) {
+      dropTagged(id)
+      forgetCompletion(id)
+      enqueue({ table: 'sets', action: 'delete', match: { workout_id: id } })
+      enqueue({ table: 'workouts', action: 'delete', match: { id } })
+      navigate('/')
+      return
+    }
 
     // Delete sets and workout
-    await supabase.from('sets').delete().eq('workout_id', id)
-    await supabase.from('workouts').delete().eq('id', id)
+    for (const [table, column] of [['sets', 'workout_id'], ['workouts', 'id']]) {
+      const { error } = await supabase.from(table).delete().eq(column, id)
+      if (error) { setDeleteError('Couldn’t delete the workout. Check your connection and try again.'); setDeleting(false); return }
+    }
 
     // Recompute all stats from actual DB so nothing goes stale
     const { data: settings } = await supabase.from('user_settings')
@@ -138,7 +161,9 @@ export default function WorkoutDetail() {
       supabase.from('sets').select('weight_kg, reps').eq('user_id', user.id),
       recomputeStreak(user.id, settings?.weekly_workout_goal || 3),
     ])
-    const totalVolume = (allSets || []).reduce((sum, s) => sum + s.weight_kg * s.reps, 0)
+    // Without real numbers, leave the totals as they are rather than writing zeros
+    if (!settings || count === null || !allSets) { navigate('/'); return }
+    const totalVolume = allSets.reduce((sum, s) => sum + s.weight_kg * s.reps, 0)
 
     await supabase.from('user_settings').update({
       total_workouts: count || 0,
@@ -157,6 +182,7 @@ export default function WorkoutDetail() {
     const oldExerciseId = blocks[bi].sets[0].exercise_id
     if (oldExerciseId === newExercise.id) return
     setSaving(true)
+    await flushWithTimeout(4000)   // the new exercise may still be on its way up
     const { error } = await supabase.from('sets')
       .update({ exercise_id: newExercise.id })
       .eq('workout_id', id)
@@ -174,6 +200,14 @@ export default function WorkoutDetail() {
   if (loading) return (
     <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
       <div style={{ width: 24, height: 24, border: '2px solid var(--line)', borderTopColor: 'var(--green)', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />
+    </div>
+  )
+
+  if (!workout) return (
+    <div style={{ flex: 1 }}>
+      <PageHeader back title="Workout" />
+      <div className="subhead" style={{ padding: '24px 32px', textAlign: 'center' }}>This workout isn’t saved on your phone. Open it again when you have signal.</div>
+      <BottomNav />
     </div>
   )
 
@@ -251,6 +285,7 @@ export default function WorkoutDetail() {
       {deleteConfirm && (
         <Sheet title="Delete this workout?" message="The workout and all its sets will be permanently deleted." onClose={() => !deleting && setDeleteConfirm(false)}>
           <div className="sheet-actions">
+            {deleteError && <div role="alert" style={{ color: 'var(--red)', fontSize: 15 }}>{deleteError}</div>}
             <button onClick={deleteWorkout} disabled={deleting} className="btn btn-danger">{deleting ? 'Deleting…' : 'Delete Workout'}</button>
             <button onClick={() => setDeleteConfirm(false)} disabled={deleting} className="btn btn-secondary">Cancel</button>
           </div>

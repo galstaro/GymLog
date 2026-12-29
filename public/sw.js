@@ -1,15 +1,15 @@
-const CACHE_NAME = 'gymlog-v2'
-const OFFLINE_QUEUE_KEY = 'gymlog-offline-queue'
+// The version and file list are filled in by vite.config.js at build time.
+const VERSION = 'dev'
+const CACHE_NAME = `gymlog-${VERSION}`
+const NAVIGATION_PATIENCE = 3000
 
-// App shell files to cache
-const APP_SHELL = [
-  '/',
-  '/manifest.json',
-]
+// Everything needed to open the app without signal
+const APP_SHELL = ['/', '/manifest.json', /* build files */]
 
 self.addEventListener('install', event => {
+  // 'reload' skips the browser's own cache, so '/' always matches this version's files
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL))
+    caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL.map(url => new Request(url, { cache: 'reload' }))))
   )
   self.skipWaiting()
 })
@@ -17,7 +17,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k.startsWith('gymlog-') && k !== CACHE_NAME).map(k => caches.delete(k)))
     )
   )
   self.clients.claim()
@@ -27,17 +27,19 @@ self.addEventListener('fetch', event => {
   const { request } = event
   const url = new URL(request.url)
 
-  // Don't intercept Supabase API calls or non-GET requests
-  if (url.hostname.includes('supabase.co') || request.method !== 'GET') {
-    return
-  }
+  // Only this site's own files. Supabase answers are kept by the app (src/lib/offline.js).
+  if (url.origin !== self.location.origin || request.method !== 'GET') return
 
-  // Network-first for navigation, cache-first for assets
+  // Pages: the latest from the network, or the saved app when that fails or drags on
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .catch(() => caches.match('/'))
-    )
+    event.respondWith((async () => {
+      const network = fetch(request)
+      network.catch(() => {})
+      const slow = new Promise(resolve => setTimeout(resolve, NAVIGATION_PATIENCE))
+      const first = await Promise.race([network.catch(() => null), slow])
+      if (first) return first
+      return (await caches.match('/')) || network
+    })())
     return
   }
 
@@ -47,7 +49,8 @@ self.addEventListener('fetch', event => {
       caches.match(request).then(cached => {
         if (cached) return cached
         return fetch(request).then(response => {
-          if (response.ok) {
+          // A missing file comes back as the app's page; don't save that as a script
+          if (response.ok && !response.headers.get('Content-Type')?.includes('text/html')) {
             const clone = response.clone()
             caches.open(CACHE_NAME).then(cache => cache.put(request, clone))
           }

@@ -10,6 +10,7 @@ import { checkNewMilestones } from './milestones.js'
 
 const DONE_KEY = 'gymlog_completed_workouts'
 const PENDING_KEY = 'gymlog_pending_completions'
+const inFlight = new Map()
 
 function readList(key) {
   try { return JSON.parse(localStorage.getItem(key)) || [] } catch { return [] }
@@ -21,8 +22,16 @@ function writeList(key, list) {
 /**
  * @returns {Promise<{ earned?: object[], deferred?: boolean, skipped?: boolean }>}
  */
-export async function completeWorkout(userId, workoutId, totalVolume) {
-  if (!workoutId) return { skipped: true }
+export function completeWorkout(userId, workoutId, totalVolume) {
+  if (!workoutId) return Promise.resolve({ skipped: true })
+  // Home can load twice in a row when signal returns. Both must share one count.
+  if (!inFlight.has(workoutId)) {
+    inFlight.set(workoutId, complete(userId, workoutId, totalVolume).finally(() => inFlight.delete(workoutId)))
+  }
+  return inFlight.get(workoutId)
+}
+
+async function complete(userId, workoutId, totalVolume) {
   // Refreshing the summary page used to count the same workout twice.
   if (readList(DONE_KEY).includes(workoutId)) return { skipped: true }
 
@@ -44,6 +53,11 @@ export async function completeWorkout(userId, workoutId, totalVolume) {
     writeList(PENDING_KEY, [...pending, { userId, workoutId, totalVolume }])
     return { deferred: true }
   }
+}
+
+/** The workout was deleted before it was counted. */
+export function forgetCompletion(workoutId) {
+  writeList(PENDING_KEY, readList(PENDING_KEY).filter(p => p.workoutId !== workoutId))
 }
 
 /** Process anything that was finished offline. Call after the sync queue is empty. */

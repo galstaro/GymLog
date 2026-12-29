@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth.jsx'
 import { useUnit } from '../hooks/useUnit.js'
 import { fmtWeight } from '../lib/units.js'
 import BottomNav from '../components/BottomNav.jsx'
+import { listExercises, recentSets } from '../lib/history.js'
 import { searchExercises } from '../lib/exerciseSearch.js'
 import Sparkline from '../components/Sparkline.jsx'
 import PageHeader from '../components/PageHeader.jsx'
@@ -56,18 +56,19 @@ export default function ExerciseList() {
   const [trend, setTrend] = useState(new Map())
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
+  const [failed, setFailed] = useState(false)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (!user) return
     Promise.all([
-      supabase.from('exercises').select('*').eq('user_id', user.id).order('name'),
-      supabase.from('sets').select('exercise_id, workout_id, weight_kg, reps, created_at')
-        .eq('user_id', user.id).order('created_at', { ascending: false }).limit(1000),
+      listExercises(user.id),
+      recentSets(user.id),
     ]).then(([ex, sets]) => {
-      setExercises(ex.data || [])
-      setLatest(latestSessions(sets.data || []))
-      setTrend(trends(sets.data || []))
+      setExercises(ex || [])
+      setFailed(!ex)
+      setLatest(latestSessions(sets))
+      setTrend(trends(sets))
       setLoading(false)
     })
   }, [user])
@@ -113,8 +114,8 @@ export default function ExerciseList() {
         <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 48 }}><div className="spinner" /></div>
       ) : visible.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '56px 32px 0' }}>
-          <div className="section-title">No Results</div>
-          <div className="subhead" style={{ marginTop: 6 }}>Check the spelling or pick another muscle group.</div>
+          <div className="section-title">{failed ? 'Couldn’t Load Exercises' : 'No Results'}</div>
+          <div className="subhead" style={{ marginTop: 6 }}>{failed ? 'Check your connection and try again.' : 'Check the spelling or pick another muscle group.'}</div>
         </div>
       ) : (
         <>

@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { cached } from '../lib/offline.js'
+import { listExercises } from '../lib/history.js'
+import { enqueue, uuid } from '../lib/syncQueue.js'
 import { searchExercises, sameName } from '../lib/exerciseSearch.js'
 import { SearchIcon, PlusIcon } from './icons.jsx'
 
@@ -13,7 +16,7 @@ export default function ExercisePicker({ user, onSelect, onClose, existingIds = 
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
   const [newGroup, setNewGroup] = useState('chest')
-  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
   const newNameRef = useRef(null)
 
   useEffect(() => {
@@ -26,11 +29,12 @@ export default function ExercisePicker({ user, onSelect, onClose, existingIds = 
 
   async function load() {
     const [exRes, recentRes] = await Promise.all([
-      supabase.from('exercises').select('*').eq('user_id', user.id).order('name'),
-      supabase.from('sets').select('exercise_id, created_at').eq('user_id', user.id)
-        .order('created_at', { ascending: false }).limit(50),
+      listExercises(user.id),
+      cached(supabase.from('sets').select('exercise_id, created_at').eq('user_id', user.id)
+        .order('created_at', { ascending: false }).limit(50)),
     ])
-    setExercises(exRes.data || [])
+    setExercises(exRes || [])
+    setFailed(!exRes)
     const seen = new Set(); const recents = []
     for (const s of (recentRes.data || [])) {
       if (!seen.has(s.exercise_id)) { seen.add(s.exercise_id); recents.push(s.exercise_id) }
@@ -39,17 +43,15 @@ export default function ExercisePicker({ user, onSelect, onClose, existingIds = 
     setLoading(false)
   }
 
-  async function saveNew() {
+  function saveNew() {
     if (!newName.trim()) return
     // Already have it: use that one, so its history stays in one place
     const same = exercises.find(e => sameName(e.name, newName))
     if (same) { if (existingIds.includes(same.id)) onClose(); else onSelect(same); return }
-    setSaving(true)
-    const { data } = await supabase.from('exercises')
-      .insert({ user_id: user.id, name: newName.trim(), muscle_group: newGroup })
-      .select().single()
-    if (data) { setExercises(prev => [...prev, data].sort((a, b) => a.name.localeCompare(b.name))); onSelect(data) }
-    setSaving(false)
+    // Through the queue, ahead of any sets logged for it, so it works without signal
+    const created = { id: uuid(), user_id: user.id, name: newName.trim(), muscle_group: newGroup }
+    enqueue({ table: 'exercises', action: 'upsert', values: created })
+    onSelect(created)
   }
 
   const searching = !!query.trim()
@@ -66,7 +68,7 @@ export default function ExercisePicker({ user, onSelect, onClose, existingIds = 
           <button onClick={() => creating ? setCreating(false) : onClose()} className="bar-btn" style={{ background: 'var(--fill)', justifySelf: 'start' }}>{creating ? 'Back' : 'Cancel'}</button>
           <span className="headline">{creating ? 'New Exercise' : 'Add Exercise'}</span>
           {creating
-            ? <button onClick={saveNew} disabled={!newName.trim() || saving} className="bar-btn btn-primary" style={{ justifySelf: 'end', fontWeight: 600, color: 'var(--green-ink)', opacity: newName.trim() && !saving ? 1 : .4 }}>{saving ? 'Adding…' : 'Add'}</button>
+            ? <button onClick={saveNew} disabled={!newName.trim()} className="bar-btn btn-primary" style={{ justifySelf: 'end', fontWeight: 600, color: 'var(--green-ink)', opacity: newName.trim() ? 1 : .4 }}>Add</button>
             : <button onClick={() => { setCreating(true); setNewName(query) }} className="icon-btn" aria-label="New exercise" style={{ background: 'var(--fill)', justifySelf: 'end' }}><PlusIcon /></button>}
         </div>
 
@@ -98,7 +100,7 @@ export default function ExercisePicker({ user, onSelect, onClose, existingIds = 
                   {others.length > 0 && <Section title={searching ? 'Results' : recents.length > 0 ? 'All exercises' : 'Exercises'} items={others} onSelect={onSelect} />}
                   {recents.length + others.length === 0 && (
                     <div style={{ textAlign: 'center', padding: '48px 32px 0' }}>
-                      <div className="section-title">{query.trim() ? 'No Results' : 'No Exercises Yet'}</div>
+                      <div className="section-title">{failed ? 'Couldn’t Load Exercises' : query.trim() ? 'No Results' : 'No Exercises Yet'}</div>
                       <button className="btn btn-tinted" style={{ marginTop: 16 }} onClick={() => { setCreating(true); setNewName(query) }}>{query.trim() ? `Create “${query.trim()}”` : 'Create Exercise'}</button>
                     </div>
                   )}
