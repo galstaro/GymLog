@@ -5,6 +5,7 @@ import { supabase } from './supabase'
 import { cached, quick, hasTrouble } from './offline.js'
 import { pendingRows } from './syncQueue.js'
 import { bestOf } from './strength.js'
+import { getLocalDateStr } from './workoutHelpers.js'
 
 const PAGE = 1000
 const MAX_PAGES = 5
@@ -16,6 +17,24 @@ export function withPending(rows, pending) {
   if (!pending.length) return rows || []
   const ids = new Set(pending.map(r => r.id))
   return [...pending, ...(rows || []).filter(r => !ids.has(r.id))]
+}
+
+/**
+ * Workouts with sets still waiting to upload, except those already in `known` (server rows).
+ * When signal dropped halfway, the workout itself is on the server but this phone may never
+ * have read it back, so it's rebuilt from its sets.
+ */
+export function waitingWorkouts(known = []) {
+  const rows = new Map(pendingRows('workouts').map(w => [w.id, w]))
+  const seen = new Set(known.map(w => w.id))
+  const out = new Map()
+  for (const s of pendingRows('sets')) {
+    const id = s.workout_id
+    if (out.has(id)) continue
+    if (rows.has(id)) out.set(id, rows.get(id))
+    else if (!seen.has(id)) out.set(id, { id, date: getLocalDateStr(new Date(s.created_at)), created_at: s.created_at })
+  }
+  return [...out.values()]
 }
 
 /** All exercises, A to Z. Null when they can't be loaded and none were saved. */

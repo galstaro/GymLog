@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { cached } from '../lib/offline.js'
-import { listExercises, withPending } from '../lib/history.js'
+import { listExercises, withPending, waitingWorkouts } from '../lib/history.js'
 import { pendingRows, dropTagged, enqueue, flushWithTimeout } from '../lib/syncQueue.js'
 import { forgetCompletion } from '../lib/completion.js'
 import { useAuth } from '../hooks/useAuth.jsx'
@@ -102,7 +102,7 @@ export default function WorkoutDetail() {
     const names = waiting.length ? new Map((await listExercises(user.id) || []).map(e => [e.id, e])) : new Map()
     const sets = withPending(sRes.data, waiting.map(s => ({ ...s, exercises: names.get(s.exercise_id) })))
       .sort((a, b) => a.created_at.localeCompare(b.created_at))
-    setWorkout(pendingRows('workouts').find(w => w.id === id) || wRes.data)
+    setWorkout(waitingWorkouts(wRes.data ? [wRes.data] : []).find(w => w.id === id) || wRes.data)
 
     // Group sets by exercise
     const map = {}

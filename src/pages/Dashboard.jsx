@@ -12,7 +12,7 @@ import { getLocalDateStr, workoutTitle } from '../lib/workoutHelpers.js'
 import { flushWithTimeout, pendingCount, pendingRows } from '../lib/syncQueue.js'
 import { processPendingCompletions } from '../lib/completion.js'
 import { cached } from '../lib/offline.js'
-import { listExercises, withPending, saveHistoryForOffline } from '../lib/history.js'
+import { listExercises, withPending, waitingWorkouts, saveHistoryForOffline } from '../lib/history.js'
 import { listTemplates, templatePlan, hasActiveWorkout, activeWorkoutId } from '../lib/templates.js'
 import SyncBadge from '../components/SyncBadge.jsx'
 import PageHeader from '../components/PageHeader.jsx'
@@ -130,8 +130,8 @@ export default function Dashboard() {
     // Workouts finished without signal count right away, not once they upload
     const pendingSets = pendingRows('sets')
     const active = activeWorkoutId()
-    const waiting = pendingRows('workouts').filter(w => w.id !== active && pendingSets.some(s => s.workout_id === w.id))
     const saved = wRes.data || []
+    const waiting = waitingWorkouts(saved).filter(w => w.id !== active)
     const workouts = withPending(saved, waiting).sort((a, b) => b.date.localeCompare(a.date))
     const sets = withPending(sRes.data, pendingSets.filter(s => s.created_at >= weekStartDate.toISOString()))
     const settings = settingsRes.data || {}
